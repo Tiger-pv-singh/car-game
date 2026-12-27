@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { placeModel } from '../core/models.js';
-import { createCanvasTexture, lowPolyMat } from '../core/scene.js';
+import { createCanvasTexture, createContactShadow, lowPolyMat } from '../core/scene.js';
 import { drawTVChannel } from '../os/apps/tvGames.js';
 
 /**
@@ -167,17 +168,106 @@ export function buildRestOfHouse(scene, colliders) {
 
   const bmFrame = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.78, 0.055), lowPolyMat(0xc8a37b));
   bmFrame.castShadow = true;
-  const bmGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.66), mirrorGlassMat);
+  let bmGlass;
+  try {
+    bmGlass = new Reflector(new THREE.PlaneGeometry(0.76, 0.66), {
+      clipBias: 0.003,
+      textureWidth: 512,
+      textureHeight: 512,
+      color: 0xdce6ea
+    });
+  } catch {
+    bmGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.66), mirrorGlassMat);
+  }
   bmGlass.position.z = 0.032;
-  // Subtle warm LED vanity bar above mirror
+  // Subtle warm LED vanity bar above mirror (blooms softly!)
   const bmLightBar = new THREE.Mesh(
     new THREE.BoxGeometry(0.56, 0.035, 0.06),
-    new THREE.MeshStandardMaterial({ color: 0xfff8e6, emissive: 0xffe8bd, emissiveIntensity: 1.35, roughness: 0.25 })
+    new THREE.MeshStandardMaterial({ color: 0xfff8e6, emissive: 0xffe8bd, emissiveIntensity: 1.65, roughness: 0.25 })
   );
   bmLightBar.position.set(0, 0.44, 0.04);
   bathMirrorGroup.add(bmFrame, bmGlass, bmLightBar);
   group.add(bathMirrorGroup);
   interactables.push(bathMirrorGroup);
+
+  // --- Soft Ground Contact-AO Shadow Decals (eliminates "floating furniture" look!) ---
+  const aoSpecs = [
+    [-1.86, 0.92, 2.35, 1.65, 0.36], // Bed
+    [-2.66, -0.25, 0.65, 0.65, 0.3], // Nightstand
+    [2.48, -0.32, 0.95, 1.65, 0.34], // Desk
+    [-2.25, -2.14, 1.25, 0.78, 0.36], // Wardrobe
+    [-0.78, 2.12, 1.22, 0.72, 0.34], // Dresser
+    [-1.35, 2.86, 1.75, 0.72, 0.32], // Hallway Sideboard
+    [6.75, 1.28, 2.25, 1.22, 0.36], // Living Room Sofa
+    [6.75, 0.22, 1.42, 0.80, 0.30], // Coffee Table
+    [3.82, -0.25, 0.96, 0.96, 0.32], // Armchair
+    [6.50, -1.98, 2.25, 0.72, 0.34], // Media Unit
+    [4.55, 6.45, 2.05, 1.15, 0.36], // Kitchen Island
+    [7.35, 6.65, 1.20, 2.05, 0.34], // Dining Table
+    [-0.95, 8.20, 1.98, 0.98, 0.36], // Bath
+    [-2.66, 6.45, 0.72, 1.25, 0.32] // Vanity
+  ];
+  aoSpecs.forEach(([x, z, w, d, op]) => {
+    const sh = createContactShadow(w, d, op);
+    sh.position.set(x, 0.008, z);
+    group.add(sh);
+  });
+
+  // --- Cozy Storytelling Clutter (Slippers, Fruit Bowl, Cutting Board, Soap, Towels, Coaster) ---
+  // Bedroom slippers beside bed
+  [-0.10, 0.10].forEach((ox, i) => {
+    const slip = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.045, 0.22), lowPolyMat(0xc88e74));
+    slip.position.set(-1.35 + ox * 1.4, 0.022, 1.82 + i * 0.03);
+    slip.rotation.y = i === 0 ? 0.18 : -0.14;
+    slip.castShadow = true;
+    group.add(slip);
+  });
+  // Desk coaster & ceramic pen cup
+  const coaster = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.008, 12), lowPolyMat(0xa5744a));
+  coaster.position.set(2.38, 0.755, -0.58);
+  group.add(coaster);
+  const penCup = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.034, 0.095, 9), lowPolyMat(0x6d9387));
+  penCup.position.set(2.60, 0.798, -0.64);
+  const pen1 = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.12, 5), lowPolyMat(0xd9b168));
+  pen1.position.set(2.60, 0.85, -0.64); pen1.rotation.z = 0.25;
+  group.add(penCup, pen1);
+
+  // Kitchen Island cutting board + citrus fruit bowl + spice jars
+  const board = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.024, 0.28), lowPolyMat(0x9b6f47));
+  board.position.set(4.18, 0.805, 6.42); board.rotation.y = 0.08;
+  group.add(board);
+  const fruitBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.09, 0.075, 14), lowPolyMat(0xf0e9df, { roughness: 0.3, flatShading: false }));
+  fruitBowl.position.set(4.85, 0.83, 6.48);
+  group.add(fruitBowl);
+  [[0, 0.05, 0, 0xf29f4b], [-0.06, 0.04, 0.05, 0x8fb569], [0.06, 0.04, -0.04, 0xf5d45e], [0.05, 0.06, 0.05, 0xe06852]].forEach(([ox, oy, oz, col]) => {
+    const f = new THREE.Mesh(new THREE.SphereGeometry(0.045, 9, 8), lowPolyMat(col, { roughness: 0.45, flatShading: false }));
+    f.position.set(4.85 + ox, 0.83 + oy, 6.48 + oz);
+    group.add(f);
+  });
+  [[0x8c5a3c, 5.20], [0xb88f5c, 5.31], [0x6e8c72, 5.42]].forEach(([col, sx]) => {
+    const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.11, 8), lowPolyMat(col, { roughness: 0.4 }));
+    jar.position.set(sx, 1.05, 8.20);
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.02, 8), lowPolyMat(0xcfa878));
+    lid.position.set(sx, 1.11, 8.20);
+    group.add(jar, lid);
+  });
+
+  // Bathroom Vanity soap dispenser + toothbrush cup + rolled towels beside tub
+  const soapBottle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.044, 0.14, 10), lowPolyMat(0xb67b4b, { roughness: 0.28, flatShading: false }));
+  soapBottle.position.set(-2.72, 0.94, 6.18);
+  const soapPump = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.025, 0.02), lowPolyMat(0x2d2926));
+  soapPump.position.set(-2.70, 1.02, 6.18);
+  const tbCup = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.095, 10), lowPolyMat(0xeef4f6, { roughness: 0.3 }));
+  tbCup.position.set(-2.72, 0.92, 6.72);
+  const brush = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.14, 5), lowPolyMat(0x7ca296));
+  brush.position.set(-2.72, 0.97, 6.72); brush.rotation.z = -0.22;
+  group.add(soapBottle, soapPump, tbCup, brush);
+  [0, 0.13].forEach((ox, i) => {
+    const towel = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.36, 10), lowPolyMat(i === 0 ? 0xf2ebe0 : 0xa6c0bd));
+    towel.rotation.z = Math.PI / 2;
+    towel.position.set(-1.98, 0.06, 7.62 + ox);
+    group.add(towel);
+  });
 
   // Dedicated soft light washing the bathroom mirror & vanity
   const mirrorLight = new THREE.PointLight(0xfff4df, 0.75, 4.0, 1.5);

@@ -21,7 +21,7 @@ export function buildRoom(scene) {
     colliders.push({ minX, maxX, minZ, maxZ, label });
   };
 
-  // --- Procedural textures ---
+  // --- Procedural PBR Textures (Color + Bump + Roughness for rich reflections!) ---
   const woodFloorTex = createCanvasTexture(512, 512, (ctx, w, h) => {
     ctx.fillStyle = '#cda377';
     ctx.fillRect(0, 0, w, h);
@@ -34,37 +34,62 @@ export function buildRoom(scene) {
         const px = c * 256 + offset;
         ctx.fillStyle = tones[(r * 3 + c + 5) % tones.length];
         ctx.fillRect(px + 2, r * rowH + 2, 252, rowH - 4);
-        ctx.fillStyle = 'rgba(72, 44, 20, 0.06)';
-        for (let g = 0; g < 3; g++) {
-          ctx.fillRect(px + 6, r * rowH + 12 + g * 16, 244, 2);
+        ctx.fillStyle = 'rgba(72, 44, 20, 0.08)';
+        for (let g = 0; g < 4; g++) {
+          ctx.fillRect(px + 6, r * rowH + 10 + g * 13, 244, 2);
         }
       }
-      ctx.fillStyle = 'rgba(70, 42, 18, 0.22)';
+      ctx.fillStyle = 'rgba(58, 34, 14, 0.30)';
       ctx.fillRect(0, r * rowH, w, 2);
     }
   }, { repeatX: 6, repeatY: 6 });
 
-  const tileFloorTex = createCanvasTexture(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#d8d5cc';
+  const woodBumpTex = createCanvasTexture(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#b8b8b8';
     ctx.fillRect(0, 0, w, h);
-    const cells = 4;
-    const cs = w / cells;
+    const rows = 8; const rowH = h / rows;
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * 128;
+      ctx.fillStyle = '#202020';
+      ctx.fillRect(0, r * rowH, w, 3);
+      for (let c = -1; c < 3; c++) {
+        ctx.fillRect(c * 256 + off, r * rowH, 3, rowH);
+      }
+      ctx.fillStyle = '#9a9a9a';
+      for (let g = 0; g < 6; g++) ctx.fillRect(0, r * rowH + 8 + g * 9, w, 1);
+    }
+  }, { repeatX: 6, repeatY: 6, srgb: false });
+
+  const tileFloorTex = createCanvasTexture(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#c8c4bb';
+    ctx.fillRect(0, 0, w, h);
+    const cells = 4; const cs = w / cells;
     for (let y = 0; y < cells; y++) {
       for (let x = 0; x < cells; x++) {
-        ctx.fillStyle = (x + y) % 2 === 0 ? '#e8e4db' : '#dcd7cc';
+        ctx.fillStyle = (x + y) % 2 === 0 ? '#eae5dc' : '#ddd8cd';
         ctx.fillRect(x * cs + 2, y * cs + 2, cs - 4, cs - 4);
       }
     }
   }, { repeatX: 3, repeatY: 3 });
 
-  const bathTileTex = createCanvasTexture(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#ccd7da';
+  const tileBumpTex = createCanvasTexture(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#e8e8e8';
     ctx.fillRect(0, 0, w, h);
-    const cells = 4;
-    const cs = w / cells;
+    const cells = 4; const cs = w / cells;
+    ctx.fillStyle = '#222222';
+    for (let i = 0; i < cells; i++) {
+      ctx.fillRect(0, i * cs, w, 3);
+      ctx.fillRect(i * cs, 0, 3, h);
+    }
+  }, { repeatX: 3, repeatY: 3, srgb: false });
+
+  const bathTileTex = createCanvasTexture(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#bac8cc';
+    ctx.fillRect(0, 0, w, h);
+    const cells = 4; const cs = w / cells;
     for (let y = 0; y < cells; y++) {
       for (let x = 0; x < cells; x++) {
-        ctx.fillStyle = (x + y) % 2 === 0 ? '#e4ecee' : '#d2dfe2';
+        ctx.fillStyle = (x + y) % 2 === 0 ? '#e6eff1' : '#d2e0e4';
         ctx.fillRect(x * cs + 2, y * cs + 2, cs - 4, cs - 4);
       }
     }
@@ -73,18 +98,28 @@ export function buildRoom(scene) {
   const plasterTex = createCanvasTexture(256, 256, (ctx, w, h) => {
     ctx.fillStyle = '#f3ebdf';
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 450; i++) {
-      const a = 0.015 + Math.random() * 0.025;
+    for (let i = 0; i < 650; i++) {
+      const a = 0.015 + Math.random() * 0.03;
       ctx.fillStyle = i % 2 === 0 ? `rgba(175,148,120,${a})` : `rgba(255,252,245,${a})`;
       ctx.fillRect(Math.random() * w, Math.random() * h, 3, 3);
     }
   }, { repeatX: 2, repeatY: 1 });
 
+  const plasterBump = createCanvasTexture(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) {
+      const v = 105 + Math.floor(Math.random() * 48);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(Math.random() * w, Math.random() * h, 3, 3);
+    }
+  }, { repeatX: 2, repeatY: 1, srgb: false });
+
   const H = 3.0;
   const WT = 0.16;
-  const wallMat = lowPolyMat(0xf4ecdf, { map: plasterTex, roughness: 0.94, flatShading: false });
-  const accentWallMat = lowPolyMat(0xe8dfd0, { map: plasterTex, roughness: 0.94, flatShading: false });
-  const bathWallMat = lowPolyMat(0xdfeaec, { roughness: 0.9, flatShading: false });
+  const wallMat = lowPolyMat(0xf4ecdf, { map: plasterTex, bumpMap: plasterBump, bumpScale: 0.012, roughness: 0.94, flatShading: false });
+  const accentWallMat = lowPolyMat(0xe8dfd0, { map: plasterTex, bumpMap: plasterBump, bumpScale: 0.012, roughness: 0.94, flatShading: false });
+  const bathWallMat = lowPolyMat(0xdfeaec, { bumpMap: plasterBump, bumpScale: 0.008, roughness: 0.88, flatShading: false });
   const ceilingMat = lowPolyMat(0xfaf5ec, { roughness: 0.96, flatShading: false });
   const trimMat = lowPolyMat(0xeae0cf, { roughness: 0.8 });
   const darkWoodMat = lowPolyMat(0x6b4b34, { roughness: 0.78 });
@@ -107,10 +142,16 @@ export function buildRoom(scene) {
     return mesh;
   };
 
-  // --- Floors & Ceiling ---
+  // --- Floors & Ceiling (calibrated satin sheen + ceramic reflection!) ---
   const mainFloor = new THREE.Mesh(
     new THREE.BoxGeometry(12.2, 0.12, 11.5),
-    new THREE.MeshStandardMaterial({ map: woodFloorTex, roughness: 0.82, metalness: 0.02 })
+    new THREE.MeshStandardMaterial({
+      map: woodFloorTex,
+      bumpMap: woodBumpTex,
+      bumpScale: 0.02,
+      roughness: 0.56,
+      metalness: 0.04
+    })
   );
   mainFloor.position.set(3.0, -0.06, 3.15);
   mainFloor.receiveShadow = true;
@@ -118,7 +159,13 @@ export function buildRoom(scene) {
 
   const bathFloor = new THREE.Mesh(
     new THREE.BoxGeometry(4.2, 0.016, 4.1),
-    new THREE.MeshStandardMaterial({ map: bathTileTex, roughness: 0.55 })
+    new THREE.MeshStandardMaterial({
+      map: bathTileTex,
+      bumpMap: tileBumpTex,
+      bumpScale: 0.022,
+      roughness: 0.24,
+      metalness: 0.08
+    })
   );
   bathFloor.position.set(-0.9, 0.004, 6.75);
   bathFloor.receiveShadow = true;
@@ -126,7 +173,13 @@ export function buildRoom(scene) {
 
   const kitchenFloor = new THREE.Mesh(
     new THREE.BoxGeometry(4.2, 0.016, 4.1),
-    new THREE.MeshStandardMaterial({ map: tileFloorTex, roughness: 0.65 })
+    new THREE.MeshStandardMaterial({
+      map: tileFloorTex,
+      bumpMap: tileBumpTex,
+      bumpScale: 0.022,
+      roughness: 0.30,
+      metalness: 0.06
+    })
   );
   kitchenFloor.position.set(3.3, 0.004, 6.75);
   kitchenFloor.receiveShadow = true;
@@ -219,6 +272,7 @@ export function buildRoom(scene) {
     mullH.position.set(cx, yBot + h * 0.62, -2.58);
     group.add(top, sill, left, right, mullV, mullH);
 
+    const curtainMeshes = [];
     if (includeCurtains) {
       const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, width + 0.75, 8), darkWoodMat);
       rod.rotation.z = Math.PI / 2;
@@ -229,7 +283,10 @@ export function buildRoom(scene) {
           const p = new THREE.Mesh(new THREE.BoxGeometry(0.11, h + 0.42, 0.08 + (i % 2) * 0.03), fabricCreamMat);
           p.position.set(cx + side * (width / 2 - 0.02 + i * 0.10), cy - 0.1, -2.38 + (i % 2) * 0.02);
           p.castShadow = true;
+          p.userData.baseZ = p.position.z;
+          p.userData.phase = i * 0.9 + side;
           group.add(p);
+          curtainMeshes.push(p);
         }
       });
     }
@@ -246,7 +303,7 @@ export function buildRoom(scene) {
         const bMat = new THREE.MeshStandardMaterial({
           color: 0xfff0c8,
           emissive: 0xffc163,
-          emissiveIntensity: 0.9,
+          emissiveIntensity: 1.45,
           roughness: 0.25
         });
         const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), bMat);
@@ -255,29 +312,81 @@ export function buildRoom(scene) {
         fairyBulbs.push(bulb);
       }
       group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(wirePoints), new THREE.LineBasicMaterial({ color: 0x4c3a2c })));
-      return fairyBulbs;
+      return { fairyBulbs, curtainMeshes };
     }
-    return [];
+    return { fairyBulbs: [], curtainMeshes };
   };
 
-  const fairyBulbs = buildWindowTrim(0.0, 2.8, 0.85, 2.40, true, true);
-  buildWindowTrim(6.0, 3.0, 0.75, 2.45, true, false);
+  const bedWin = buildWindowTrim(0.0, 2.8, 0.85, 2.40, true, true);
+  const livWin = buildWindowTrim(6.0, 3.0, 0.75, 2.45, true, false);
+  const fairyBulbs = bedWin.fairyBulbs;
+  const allCurtains = [...bedWin.curtainMeshes, ...livWin.curtainMeshes];
 
-  // Kitchen East Window trim
+  // --- Architectural Storytelling Details (Radiators, Switches, Baseboard AO Creases) ---
+  const addRadiator = (cx, cz) => {
+    const rad = new THREE.Group();
+    rad.position.set(cx, 0.32, cz);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.44, 0.08), lowPolyMat(0xf0e9df, { roughness: 0.52 }));
+    rad.add(body);
+    for (let i = -5; i <= 5; i++) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.42, 0.105), lowPolyMat(0xe5ddd1, { roughness: 0.48 }));
+      fin.position.x = i * 0.095;
+      rad.add(fin);
+    }
+    group.add(rad);
+  };
+  addRadiator(0.0, -2.44);
+  addRadiator(6.0, -2.44);
+
+  // Subtle light switches beside doorways
+  const addSwitch = (x, y, z, rotY = 0) => {
+    const sw = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.13, 0.02), lowPolyMat(0xf7f2e8, { roughness: 0.4 }));
+    sw.position.set(x, y, z);
+    sw.rotation.y = rotY;
+    const toggle = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.05, 0.025), lowPolyMat(0xdcd3c5));
+    toggle.position.z = 0.01;
+    sw.add(toggle);
+    group.add(sw);
+  };
+  addSwitch(0.24, 1.24, 2.41, Math.PI);
+  addSwitch(3.92, 1.24, 2.41, Math.PI);
+  addSwitch(2.90, 1.24, 4.61, Math.PI);
+  addSwitch(-1.56, 1.24, 4.61, Math.PI);
+
+  // Subtle baseboard AO shadow strips along walls for crisp grounded seams
+  const aoStripMat = new THREE.MeshBasicMaterial({ color: 0x1e1812, transparent: true, opacity: 0.18, depthWrite: false });
+  const addWallCrease = (w, d, x, z) => {
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(w, d), aoStripMat);
+    s.rotation.x = -Math.PI / 2;
+    s.position.set(x, 0.005, z);
+    group.add(s);
+  };
+  addWallCrease(12.0, 0.24, 3.0, -2.38);
+  addWallCrease(12.0, 0.24, 3.0, 8.68);
+  addWallCrease(0.24, 11.3, -2.88, 3.15);
+  addWallCrease(0.24, 11.3, 8.88, 3.15);
+
+  // Kitchen East Window trim + REAL stylized garden backdrop (lawn, fence, hedge!)
   const kSill = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 2.15), lightWoodMat);
   kSill.position.set(8.98, 1.0, 6.8);
   const kTop = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 2.1), darkWoodMat);
   kTop.position.set(9.0, 2.35, 6.8);
   group.add(kSill, kTop);
 
-  // Subtle sunlit garden backing outside kitchen east window
+  const eastGarden = new THREE.Group();
+  const eastLawn = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), lowPolyMat(0x648d5d));
+  eastLawn.rotation.x = -Math.PI / 2;
+  eastLawn.position.set(13.5, 0.0, 6.8);
+  const eastHedge = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.25, 9.0), lowPolyMat(0x4c7349));
+  eastHedge.position.set(12.6, 0.62, 6.8);
   const eastSky = new THREE.Mesh(
-    new THREE.PlaneGeometry(6, 5),
-    new THREE.MeshBasicMaterial({ color: 0xd3e8df, side: THREE.DoubleSide })
+    new THREE.PlaneGeometry(12, 8),
+    new THREE.MeshBasicMaterial({ color: 0xaed2e4, side: THREE.DoubleSide })
   );
   eastSky.rotation.y = -Math.PI / 2;
-  eastSky.position.set(9.8, 1.8, 6.8);
-  group.add(eastSky);
+  eastSky.position.set(15.2, 3.2, 6.8);
+  eastGarden.add(eastLawn, eastHedge, eastSky);
+  group.add(eastGarden);
 
   const windowHitMesh = new THREE.Mesh(
     new THREE.BoxGeometry(2.65, 1.50, 0.18),
@@ -346,6 +455,12 @@ export function buildRoom(scene) {
     roomLights,
     wallMat,
     accentWallMat,
+    eastSkyMat: eastSky.material,
+    updateCurtains(elapsed) {
+      allCurtains.forEach((c) => {
+        c.position.z = c.userData.baseZ + Math.sin(elapsed * 0.9 + c.userData.phase) * 0.018;
+      });
+    },
     windowHitMesh,
     windowPhotoAnchor: new THREE.Vector3(0.0, 1.56, -1.78),
     laptopSeatPos: new THREE.Vector3(1.80, 1.24, -0.32),

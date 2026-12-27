@@ -8,10 +8,16 @@ const HOUSE_MAX_Z = 8.48;
 const PLAYER_RADIUS = 0.27;
 const EYE_HEIGHT = 1.58;
 const MOVE_SPEED = 3.05;
+const ACCEL_RATE = 14.0;
+const DECEL_RATE = 12.5;
+const MAX_STRAFE_ROLL = 0.011; // ~0.63 deg subtle tilt into strafing
+const ROLL_RATE = 9.5;
+const BREATH_FREQ = 1.35; // ~4.65s full idle breath cycle
+const BREATH_AMP = 0.004; // ±0.004m subtle vertical breathing drift
 
 /**
- * First-person player controller with WASD movement, Pointer Lock look,
- * gentle head-bob, and AABB sliding collision against room bounds & furniture.
+ * First-person player controller with damped WASD inertia, Pointer Lock look,
+ * subtle strafe roll, head-bob, idle breathing drift, and AABB sliding collision.
  */
 export class PlayerController {
   constructor(camera, domElement, colliders = []) {
@@ -24,8 +30,11 @@ export class PlayerController {
     this.pitch = -0.04;
 
     this.keys = new Set();
+    this.velocity = new THREE.Vector3();
+    this.strafeRoll = 0;
     this.bobTimer = 0;
     this.bobAmount = 0;
+    this.breathTimer = 0;
     this.isMoving = false;
     this.locked = false;
     this.controlsEnabled = true;
@@ -42,6 +51,7 @@ export class PlayerController {
     this._forward = new THREE.Vector3();
     this._right = new THREE.Vector3();
     this._move = new THREE.Vector3();
+    this._targetVelocity = new THREE.Vector3();
 
     this._bindEvents();
     this.applyCamera();
@@ -127,6 +137,9 @@ export class PlayerController {
   clearKeys() {
     this.keys.clear();
     this.dragging = false;
+    this.velocity.set(0, 0, 0);
+    this.strafeRoll = 0;
+    this.isMoving = false;
   }
 
   savePose() {
@@ -139,6 +152,9 @@ export class PlayerController {
     this.position.copy(this.savedPos);
     this.yaw = this.savedYaw;
     this.pitch = this.savedPitch;
+    this.velocity.set(0, 0, 0);
+    this.strafeRoll = 0;
+    this.isMoving = false;
     this.applyCamera();
   }
 
@@ -148,36 +164,91 @@ export class PlayerController {
     this.pitch = -0.04;
     this.bobTimer = 0;
     this.bobAmount = 0;
+    this.breathTimer = 0;
     this.clearKeys();
     this.applyCamera();
   }
 
   update(dt) {
     if (!this.controlsEnabled) return;
+    const safeDt = Math.min(Math.max(dt || 0, 0), 0.1);
+    if (safeDt === 0) return;
 
     const fwd = (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) -
                 (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0);
     const strafe = (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) -
                    (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0);
 
-    this._move.set(0, 0, 0);
-    if (fwd !== 0 || strafe !== 0) {
-      this._forward.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
-      this._right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+    this._forward.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+    this._right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+
+    const hasInput = fwd !== 0 || strafe !== 0;
+    if (hasInput) {
+      this._move.set(0, 0, 0);
       this._move.addScaledVector(this._forward, fwd);
       this._move.addScaledVector(this._right, strafe);
       this._move.normalize();
 
       const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 1.35 : 1.0;
-      const step = MOVE_SPEED * sprint * dt;
-      this.tryMove(this._move.x * step, this._move.z * step);
-      this.isMoving = true;
-      this.bobTimer += dt * (sprint > 1 ? 11.5 : 8.5);
-      this.bobAmount = THREE.MathUtils.lerp(this.bobAmount, 1, Math.min(dt * 10, 1));
+      this._targetVelocity.copy(this._move).multiplyScalar(MOVE_SPEED * sprint);
     } else {
-      this.isMoving = false;
-      this.bobAmount = THREE.MathUtils.lerp(this.bobAmount, 0, Math.min(dt * 10, 1));
+      this._targetVelocity.set(0, 0, 0);
     }
+
+    // Frame-rate-independent damped acceleration & deceleration
+    const dampingRate = hasInput ? ACCEL_RATE : DECEL_RATE;
+    const velocityBlend = 1 - Math.exp(-dampingRate * safeDt);
+    this.velocity.lerp(this._targetVelocity, velocityBlend);
+    if (!hasInput && this.velocity.lengthSq() < 1e-6) {
+      this.velocity.set(0, 0, 0);
+    }
+
+    // Move with axis-separated sliding collision and bleed blocked-axis momentum
+    const prevX = this.position.x;
+    const prevZ = this.position.z;
+    const desiredDx = this.velocity.x * safeDt;
+    const desiredDz = this.velocity.z * safeDt;
+    this.tryMove(desiredDx, desiredDz);
+    const movedX = this.position.x - prevX;
+    const movedZ = this.position.z - prevZ;
+
+    if (Math.abs(desiredDx) > 1e-5 && Math.abs(movedX) < 1e-6) {
+      this.velocity.x = 0;
+    }
+    if (Math.abs(desiredDz) > 1e-5 && Math.abs(movedZ) < 1e-6) {
+      this.velocity.z = 0;
+    }
+
+    const speed = Math.hypot(this.velocity.x, this.velocity.z);
+    const actualSpeed = Math.hypot(movedX, movedZ) / safeDt;
+    const speedRatio = THREE.MathUtils.clamp(actualSpeed / MOVE_SPEED, 0, 1.4);
+
+    this.isMoving = speed > 0.08;
+
+    if (speedRatio > 0.04) {
+      const bobFreq = speedRatio <= 1.0
+        ? 6.0 + 2.5 * speedRatio
+        : 8.5 + (speedRatio - 1.0) * (3.0 / 0.35);
+      this.bobTimer += safeDt * bobFreq;
+    }
+    const targetBob = THREE.MathUtils.clamp(speedRatio, 0, 1);
+    const bobBlend = 1 - Math.exp(-10.0 * safeDt);
+    this.bobAmount = THREE.MathUtils.lerp(this.bobAmount, targetBob, bobBlend);
+    if (this.bobAmount < 1e-4 && targetBob === 0) {
+      this.bobAmount = 0;
+    }
+
+    // Subtle camera roll into actual lateral strafing velocity (levels cleanly at rest)
+    const lateralSpeed = this.velocity.dot(this._right);
+    const targetRoll = -THREE.MathUtils.clamp(lateralSpeed / MOVE_SPEED, -1, 1) * MAX_STRAFE_ROLL;
+    const rollBlend = 1 - Math.exp(-ROLL_RATE * safeDt);
+    this.strafeRoll = THREE.MathUtils.lerp(this.strafeRoll, targetRoll, rollBlend);
+    if (Math.abs(this.strafeRoll) < 1e-5 && targetRoll === 0) {
+      this.strafeRoll = 0;
+    }
+
+    // Continuous subtle idle breathing clock (wrapped to preserve float precision)
+    this.breathTimer = (this.breathTimer + safeDt * BREATH_FREQ) % (Math.PI * 2);
 
     this.applyCamera();
   }
@@ -220,15 +291,16 @@ export class PlayerController {
   applyCamera() {
     const bobY = Math.sin(this.bobTimer) * 0.026 * this.bobAmount;
     const bobX = Math.cos(this.bobTimer * 0.5) * 0.012 * this.bobAmount;
+    const breathY = Math.sin(this.breathTimer) * BREATH_AMP * (1 - this.bobAmount);
     const rightX = Math.cos(this.yaw) * bobX;
     const rightZ = -Math.sin(this.yaw) * bobX;
 
     this.camera.position.set(
       this.position.x + rightX,
-      EYE_HEIGHT + bobY,
+      EYE_HEIGHT + bobY + breathY,
       this.position.z + rightZ
     );
-    this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+    this.camera.rotation.set(this.pitch, this.yaw, this.strafeRoll, 'YXZ');
   }
 
   dispose() {

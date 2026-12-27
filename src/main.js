@@ -37,7 +37,7 @@ const MODE = {
 
 // --- Bootstrap Core Systems ---
 const canvas = document.getElementById('game-canvas');
-const { renderer, scene, camera, render } = createSceneContext(canvas);
+const { renderer, scene, camera, render, setGradeForMood } = createSceneContext(canvas);
 const audio = new AudioEngine();
 const room = buildRoom(scene);
 const lighting = new LightingManager(scene, renderer, room);
@@ -60,6 +60,17 @@ const hudTopRight = document.getElementById('hud-top-right');
 const hudHints = document.getElementById('hud-hints');
 const hudMode = document.getElementById('hud-mode');
 const hudRoom = document.getElementById('hud-room');
+const roomCard = document.getElementById('room-card');
+const roomCardLabel = document.getElementById('room-card-label');
+let roomCardTimer = null;
+
+function showRoomCard(label) {
+  if (!roomCard || !roomCardLabel) return;
+  roomCardLabel.textContent = label;
+  roomCard.classList.add('visible');
+  clearTimeout(roomCardTimer);
+  roomCardTimer = setTimeout(() => roomCard.classList.remove('visible'), 2300);
+}
 const hudObjective = document.getElementById('hud-objective');
 const hudClean = document.getElementById('hud-clean');
 const hudCleanFill = document.getElementById('hud-clean-fill');
@@ -135,8 +146,11 @@ function syncMoodButtons(moodId) {
   moodButtons.forEach((b) => b.classList.toggle('active', b.dataset.mood === moodId));
 }
 
+const SVG_VOL_ON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>';
+const SVG_VOL_OFF = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+
 function syncMuteIcon() {
-  btnMute.textContent = audio.muted ? '🔇' : '🔊';
+  btnMute.innerHTML = audio.muted ? SVG_VOL_OFF : SVG_VOL_ON;
 }
 
 function setMode(next) {
@@ -266,14 +280,21 @@ const journal = new JournalAndMap({
   }
 });
 
-// Sync mood changes across laptop texture, audio presets, and HUD pills
+// Sync mood changes across laptop texture, color grade, east garden sky, audio presets, and HUD pills
 lighting.onMoodChange((moodId, preset) => {
   props.updateLaptopMood(moodId);
   syncMoodButtons(moodId);
+  if (setGradeForMood) setGradeForMood(moodId);
+  if (room.eastSkyMat) {
+    room.eastSkyMat.color.setHex(
+      moodId === 'morning' ? 0xbfe2f2 : moodId === 'golden' ? 0xf2ba8c : 0x1b2942
+    );
+  }
   if (audio.unlocked) {
     audio.applyMoodMix(preset.defaultRainVol, preset.defaultBirdVol);
   }
 });
+if (setGradeForMood) setGradeForMood(lighting.targetMood);
 audio.onChange((state) => {
   syncMuteIcon();
   props.setRadioVisual(state.radioOn);
@@ -300,6 +321,7 @@ function resetRoom() {
   if (currentMode === MODE.SOFA) sofaMode.forceExit();
   carriedItem = null;
   celebratedClean = false;
+  kettleBoiled = false;
   currentRoomId = 'bedroom';
   if (hudRoom) hudRoom.textContent = ROOM_LABELS.bedroom;
   props.resetItems();
@@ -399,6 +421,7 @@ function handleInteract() {
     audio.playPickup();
     story.readClaraJournal();
   } else if (type === 'kettle') {
+    kettleBoiled = true;
     house.setKettleOn(true);
     audio.playSwitch();
     story.startKettle();
@@ -464,6 +487,7 @@ btnStart.addEventListener('click', () => {
   updatePhotoHUD();
   if (hudObjective) hudObjective.textContent = story.getObjectiveText();
   setMode(MODE.EXPLORE);
+  showRoomCard('Bedroom');
   story.startPrologue();
   player.requestPointerLock();
 });
@@ -616,6 +640,7 @@ function updateInteractPrompt() {
 let prevTime = performance.now();
 let elapsed = 0;
 let stepTimer = 0;
+let kettleBoiled = false;
 
 function tick(now) {
   requestAnimationFrame(tick);
@@ -623,8 +648,9 @@ function tick(now) {
   prevTime = now;
   elapsed += dt;
 
-  // Always animate cozy atmosphere, birds, kettle steam, bin lids, dust motes, hand & cat rig
+  // Always animate cozy atmosphere, curtains, birds, kettle steam, bin lids, dust motes, hand & cat rig
   lighting.update(dt);
+  if (room.updateCurtains) room.updateCurtains(elapsed);
   windowExt.update(dt, elapsed);
   props.catAI.update(dt, elapsed);
   props.updateEffects(dt, elapsed);
@@ -645,7 +671,8 @@ function tick(now) {
         if (player.isMoving && audio.playFootstep) {
           stepTimer -= dt;
           if (stepTimer <= 0) {
-            audio.playFootstep();
+            const surf = currentRoomId === 'kitchen' || currentRoomId === 'bathroom' ? 'tile' : 'wood';
+            audio.playFootstep(surf);
             stepTimer = 0.44;
           }
         } else {
@@ -655,9 +682,27 @@ function tick(now) {
       const roomId = player.getCurrentRoom();
       if (roomId !== currentRoomId) {
         currentRoomId = roomId;
-        if (hudRoom) hudRoom.textContent = ROOM_LABELS[roomId] || roomId;
+        const rLabel = ROOM_LABELS[roomId] || roomId;
+        if (hudRoom) hudRoom.textContent = rLabel;
+        showRoomCard(rLabel);
         story.onEnterRoom(roomId);
       }
+
+      // Spatial proximity audio mixing (rain louder near windows, radio warmest in bedroom, kettle in kitchen!)
+      if (audio.setSpatialLevels) {
+        const px = player.position.x;
+        const pz = player.position.z;
+        const distWin = Math.min(Math.hypot(px - 0, pz + 2.5), Math.hypot(px - 6, pz + 2.5));
+        const distRadio = Math.hypot(px + 2.6, pz + 0.25);
+        const distKettle = Math.hypot(px - 4.55, pz - 8.28);
+        audio.setSpatialLevels({
+          rainProx: THREE.MathUtils.clamp(1.25 - distWin * 0.11, 0.36, 1.25),
+          radioProx: THREE.MathUtils.clamp(1.0 - distRadio * 0.085, 0.28, 1.0),
+          radioMuffle: roomId === 'bedroom' ? 1.0 : roomId === 'hallway' ? 0.68 : 0.42,
+          kettleProx: kettleBoiled ? THREE.MathUtils.clamp(1.0 - distKettle * 0.22, 0, 1) : 0
+        });
+      }
+
       journal.updateMiniMap();
       updateCarriedItem(elapsed);
       updateInteractPrompt();
@@ -676,12 +721,12 @@ function tick(now) {
       props.highlightReceptacle(null, elapsed);
     }
   } else {
-    // Gentle welcoming camera pan inside the room before pressing Enter
-    camera.position.set(Math.sin(elapsed * 0.16) * 0.35, 1.56, 1.52);
-    camera.lookAt(0.05, 1.24, -1.65);
+    // Live fullscreen diorama title camera — slow cinematic sweep looking out the cozy bedroom window!
+    camera.position.set(Math.sin(elapsed * 0.14) * 0.55 - 0.15, 1.54 + Math.sin(elapsed * 0.22) * 0.03, 1.62);
+    camera.lookAt(0.15, 1.22, -2.0);
   }
 
-  render();
+  render(dt);
 }
 
 updateCleanHUD();

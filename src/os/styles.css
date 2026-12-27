@@ -1689,3 +1689,354 @@ body {
   font-size: 11px;
   color: var(--ink-muted);
 }
+
+/* ============================================================================
+   AAA STUDIO EDITORIAL OVERHAUL
+   Warm indie cinema typography, parchment dialogue, diorama title screen,
+   uniform line-icon chrome, and room-entry title card.
+   ============================================================================ */
+body {
+  font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  letter-spacing: 0.005em;
+}
+
+/* Fullscreen Live Diorama Title Screen (zero heavy dark modal box!) */
+#start-overlay {
+  background: transparent;
+  backdrop-filter: none;
+  justify-content: flex-start;
+  align-items: flex-end;
+  padding: clamp(28px, 6vw, 72px);
+}
+
+.start-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(95deg, rgba(16, 15, 22, 0.72) 0%, rgba(16, 15, 22, 0.34) 44%, rgba(16, 15, 22, 0.05) 100%),
+    linear-gradient(0deg, rgba(16, 15, 22, 0.62) 0%, rgba(16, 15, 22, 0.0) 52%);
+  pointer-events: none;
+}
+
+.start-editorial {
+  position: relative;
+  z-index: 2;
+  max-width: 500px;
+  text-align: left;
+}
+
+.start-eyebrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: #f4d3a1;
+  margin-bottom: 12px;
+}
+
+.start-title {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: clamp(54px, 7.2vw, 92px);
+  font-weight: 500;
+  line-height: 0.96;
+  letter-spacing: -0.025em;
+  color: #fbf5ea;
+  text-shadow: 0 10px 36px rgba(10, 10, 18, 0.45);
+  margin-bottom: 18px;
+}
+
+.start-sub {
+  font-size: 15px;
+  line-height: 1.6;
+  color: rgba(251, 245, 234, 0.84);
+  margin-bottom: 26px;
+  max-width: 420px;
+}
+
+.start-cta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.start-btn {
+  width: auto;
+  padding: 13px 32px;
+  border-radius: 3px;
+  background: #fbf3e4;
+  color: #1d1814;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+
+.start-btn:hover {
+  transform: translateY(-2px);
+  background: #f0be84;
+  filter: none;
+}
+
+.start-keys {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: rgba(251, 245, 234, 0.65);
+  letter-spacing: 0.04em;
+}
+
+/* Cinema Room Entry Title Card (top-center subtle fade) */
+#room-card {
+  position: fixed;
+  top: 28px;
+  left: 50%;
+  transform: translate(-50%, -8px);
+  z-index: 22;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.55s ease, transform 0.55s ease;
+}
+
+#room-card.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.rc-rule {
+  width: 34px;
+  height: 1px;
+  background: rgba(251, 243, 228, 0.55);
+}
+
+.rc-label {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: #fbf3e4;
+  text-shadow: 0 4px 16px rgba(10, 10, 18, 0.65);
+}
+
+/* Refined minimal HUD chrome (hairline matte instead of chunky pills) */
+.hud-chip {
+  padding: 5px 10px;
+  border-radius: 3px;
+  background: rgba(22, 20, 18, 0.48);
+  border: 1px solid rgba(251, 243, 228, 0.16);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+#hud-mode {
+  background: rgba(240, 190, 132, 0.18);
+  border-color: rgba(240, 190, 132, 0.45);
+  color: #fbe5c6;
+}
+
+#hud-room {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  background: rgba(22, 20, 18, 0.52);
+  border-color: rgba(251, 243, 228, 0.22);
+  color: #fbf3e4;
+}
+
+.hud-clean-bar {
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(251, 243, 228, 0.16);
+  border: none;
+}
+
+.hud-clean-fill {
+  border-radius: 2px;
+  background: linear-gradient(90deg, #e0a96f, #f5dbb3);
+}
+
+.hud-objective {
+  border-radius: 3px;
+  background: rgba(22, 20, 18, 0.54);
+  border: none;
+  border-left: 2px solid #e8b478;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 11.5px;
+  color: #fbf3e4;
+  padding: 5px 11px;
+}
+
+.mood-pills {
+  border-radius: 3px;
+  padding: 3px;
+  background: rgba(22, 20, 18, 0.48);
+  border: 1px solid rgba(251, 243, 228, 0.16);
+}
+
+.pill-btn {
+  border-radius: 2px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 5px 9px;
+}
+
+.pill-btn.active {
+  background: #fbf3e4;
+  color: #1d1814;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 3px;
+  background: rgba(22, 20, 18, 0.48);
+  border: 1px solid rgba(251, 243, 228, 0.16);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 6px 10px;
+}
+
+#hud-hints {
+  border-radius: 3px;
+  background: rgba(22, 20, 18, 0.42);
+  border: 1px solid rgba(251, 243, 228, 0.12);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  padding: 5px 10px;
+}
+
+#hud-hints kbd {
+  border-radius: 2px;
+  background: rgba(251, 243, 228, 0.18);
+  font-size: 9.5px;
+}
+
+/* Editorial Interact Prompt */
+#interact-prompt {
+  border-radius: 3px;
+  background: rgba(248, 241, 228, 0.94);
+  border: 1px solid rgba(40, 32, 24, 0.18);
+  color: #211b15;
+  padding: 6px 14px 6px 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+}
+
+.key-badge {
+  border-radius: 2px;
+  background: #211b15;
+  color: #fbf3e4;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+}
+
+/* Warm Cream Parchment Editorial Story Box */
+#story-box {
+  width: min(670px, calc(100vw - 32px));
+  padding: 16px 22px 18px;
+  border-radius: 4px;
+  background:
+    radial-gradient(circle at 80% 0%, rgba(255, 255, 255, 0.45), transparent 60%),
+    rgba(247, 239, 225, 0.95);
+  border: 1px solid rgba(68, 52, 36, 0.22);
+  border-top: 3px solid #9d6d43;
+  box-shadow: 0 22px 54px rgba(10, 10, 18, 0.45);
+  color: #261f18;
+}
+
+.story-icon {
+  background: rgba(38, 31, 24, 0.08);
+  color: #7d5230;
+}
+
+.story-speaker {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: #7d5230 !important;
+}
+
+.story-queue {
+  background: rgba(38, 31, 24, 0.1);
+  color: #5c4b3b;
+}
+
+.story-text {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.56;
+  color: #241d16;
+}
+
+.story-mini-btn {
+  border-radius: 3px;
+  border: 1px solid rgba(68, 52, 36, 0.22);
+  background: rgba(255, 255, 255, 0.5);
+  color: #46372a;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.story-mini-btn:hover,
+.story-mini-btn.active {
+  background: rgba(157, 109, 67, 0.18);
+  color: #241d16;
+}
+
+.story-next-btn {
+  background: #241d16;
+  color: #fbf3e4;
+}
+
+.story-next-btn:hover {
+  background: #7d5230;
+  color: #fbf3e4;
+}
+
+#toast {
+  border-radius: 3px;
+  background: rgba(248, 241, 228, 0.94);
+  border: 1px solid rgba(68, 52, 36, 0.22);
+  border-left: 3px solid #7d5230;
+  color: #241d16;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+#toast.error {
+  border-left-color: #c44f3e;
+  color: #7d261a;
+}
+
+#minimap-wrap {
+  border-radius: 4px;
+  background: rgba(22, 20, 18, 0.58);
+  border: 1px solid rgba(251, 243, 228, 0.18);
+}
+
+#minimap-canvas {
+  border-radius: 2px;
+}
+
+.mm-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+}

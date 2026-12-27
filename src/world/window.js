@@ -163,7 +163,7 @@ export function buildWindowExterior(scene, lighting) {
   const hillNearMat = lowPolyMat(0x586949);
   const hillFarMat = lowPolyMat(0x866d6e);
   const leafMat = lowPolyMat(0x6d7d44);
-  [[-10, -2.5, -18, 12, 5.5, 6], [6, -2.2, -16, 13, 4.8, 6], [19, -2.6, -20, 13, 6.2, 6]].forEach(([x, y, z, sx, sy, sz]) => {
+  [[-10, -2.5, -18, 12, 5.5, 6], [6, -1.9, -22.5, 13, 5.0, 5.5], [19, -2.6, -20, 13, 6.2, 6]].forEach(([x, y, z, sx, sy, sz]) => {
     const h = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 1), hillNearMat);
     h.position.set(x, y, z); h.scale.set(sx, sy, sz); group.add(h);
   });
@@ -186,6 +186,295 @@ export function buildWindowExterior(scene, lighting) {
   // Polyfork Birdhouse & Birdbath
   placeModel(group, 'birdhouse-post-66d6c1', { x: -0.95, y: -1.2, z: -6.2, rotY: 0.4, ground: false });
   placeModel(group, 'garden-birdbath-9671de', { x: 5.95, y: -1.2, z: -5.6, rotY: 0.2, ground: false });
+
+  // Distant Neighboring Cottage beyond the garden fence
+  const cottageGroup = new THREE.Group();
+  cottageGroup.name = 'distant-cottage';
+  cottageGroup.position.set(4.5, -1.2, -15.5);
+  cottageGroup.rotation.y = -0.22;
+  group.add(cottageGroup);
+
+  const cottageWallMat = lowPolyMat(0xe6dccb, { roughness: 0.94 });
+  const cottageStoneMat = lowPolyMat(0x7c766d, { roughness: 0.95 });
+  const cottageRoofMat = lowPolyMat(0x8c4e3e, { roughness: 0.88 });
+  const cottageTrimMat = lowPolyMat(0x523b2c, { roughness: 0.86 });
+  const cottageWinMat = new THREE.MeshStandardMaterial({
+    color: 0xffcf78,
+    emissive: 0xffa43b,
+    emissiveIntensity: 0.45,
+    roughness: 0.25,
+    metalness: 0.05,
+    fog: false
+  });
+  const cottageGlowMat = new THREE.MeshBasicMaterial({
+    color: 0xffb357,
+    transparent: true,
+    opacity: 0.14,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+
+  // Stone foundation & plastered body
+  const cBase = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.55, 3.65), cottageStoneMat);
+  cBase.position.y = 0.275;
+  cottageGroup.add(cBase);
+
+  const cBody = new THREE.Mesh(new THREE.BoxGeometry(4.55, 2.3, 3.4), cottageWallMat);
+  cBody.position.y = 1.65;
+  cottageGroup.add(cBody);
+
+  // Corner timber posts & horizontal fascia band
+  [[-2.27, -1.7], [2.27, -1.7], [-2.27, 1.7], [2.27, 1.7]].forEach(([px, pz]) => {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.36, 0.16), cottageTrimMat);
+    post.position.set(px, 1.65, pz);
+    cottageGroup.add(post);
+  });
+
+  // Low-poly pitched gable roof with overhanging eaves & gable end walls
+  const gableShape = new THREE.Shape();
+  gableShape.moveTo(-1.7, 0);
+  gableShape.lineTo(1.7, 0);
+  gableShape.lineTo(0, 1.65);
+  gableShape.closePath();
+  const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 4.55, bevelEnabled: false });
+  gableGeo.rotateY(Math.PI / 2);
+  gableGeo.translate(-2.275, 2.8, 0);
+  cottageGroup.add(new THREE.Mesh(gableGeo, cottageWallMat));
+
+  const roofSlopeGeo = new THREE.BoxGeometry(5.15, 0.16, 2.68);
+  const roofFront = new THREE.Mesh(roofSlopeGeo, cottageRoofMat);
+  roofFront.position.set(0, 3.56, 0.94);
+  roofFront.rotation.x = 0.77;
+  const roofBack = new THREE.Mesh(roofSlopeGeo, cottageRoofMat);
+  roofBack.position.set(0, 3.56, -0.94);
+  roofBack.rotation.x = -0.77;
+  const ridgeCap = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.18, 0.24), cottageTrimMat);
+  ridgeCap.position.set(0, 4.46, 0);
+  cottageGroup.add(roofFront, roofBack, ridgeCap);
+
+  // Cozy front door & small porch stoop + overhang
+  const cDoor = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.48, 0.1), lowPolyMat(0x5d4332));
+  cDoor.position.set(0, 1.24, 1.71);
+  const cPorchRoof = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.1, 0.65), cottageRoofMat);
+  cPorchRoof.position.set(0, 2.1, 1.98);
+  cPorchRoof.rotation.x = 0.25;
+  cottageGroup.add(cDoor, cPorchRoof);
+
+  // Warm glowing amber window panes (with cross mullions & soft halo)
+  const addCottageWindow = (wx, wy, wz, ww, wh, rotY = 0) => {
+    const wg = new THREE.Group();
+    wg.position.set(wx, wy, wz);
+    wg.rotation.y = rotY;
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.12, wh + 0.12, 0.08), cottageTrimMat);
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), cottageWinMat);
+    pane.position.z = 0.046;
+    const mullV = new THREE.Mesh(new THREE.BoxGeometry(0.045, wh + 0.02, 0.06), cottageTrimMat);
+    mullV.position.z = 0.05;
+    const mullH = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.02, 0.045, 0.06), cottageTrimMat);
+    mullH.position.z = 0.05;
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(ww * 2.15, wh * 2.05), cottageGlowMat);
+    halo.position.z = 0.09;
+    wg.add(frame, pane, mullV, mullH, halo);
+    cottageGroup.add(wg);
+  };
+  addCottageWindow(-1.25, 1.78, 1.71, 0.72, 0.78, 0);
+  addCottageWindow(1.25, 1.78, 1.71, 0.72, 0.78, 0);
+  addCottageWindow(-2.29, 3.42, 0.0, 0.56, 0.54, -Math.PI / 2); // Cozy upper gable attic window
+  addCottageWindow(-2.29, 1.82, 0.0, 0.62, 0.72, -Math.PI / 2); // West side window facing bedroom
+
+  // Stone chimney & gentle drifting smoke puffs
+  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.9, 0.62), cottageStoneMat);
+  chimney.position.set(1.55, 4.15, -0.55);
+  const chimneyCap = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.14, 0.76), cottageTrimMat);
+  chimneyCap.position.set(1.55, 5.14, -0.55);
+  cottageGroup.add(chimney, chimneyCap);
+
+  const smokePuffs = [];
+  for (let i = 0; i < 8; i++) {
+    const pMat = new THREE.MeshStandardMaterial({
+      color: 0xe6e8ee,
+      roughness: 1.0,
+      transparent: true,
+      opacity: 0.35,
+      depthWrite: false,
+      flatShading: true
+    });
+    const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), pMat);
+    const phase = i / 8;
+    puff.position.set(1.55, 5.3 + phase * 3.0, -0.55);
+    cottageGroup.add(puff);
+    smokePuffs.push({ mesh: puff, mat: pMat, phase, driftSeed: Math.random() * Math.PI * 2 });
+  }
+
+  // Stone stepping path & 3 glowing warm garden stake lanterns
+  const stoneMatA = lowPolyMat(0x8e8980, { roughness: 0.94 });
+  const stoneMatB = lowPolyMat(0x7c7870, { roughness: 0.96 });
+  const steppingPath = [
+    [1.65, -3.75, 0.38, 0.28, 0.18],
+    [2.05, -4.35, 0.42, 0.31, -0.32],
+    [2.65, -4.95, 0.36, 0.29, 0.45],
+    [3.22, -5.62, 0.44, 0.32, -0.2],
+    [3.72, -6.28, 0.38, 0.30, 0.28],
+    [4.12, -6.96, 0.42, 0.31, -0.4],
+    [4.42, -7.68, 0.39, 0.28, 0.14],
+    [4.56, -8.42, 0.44, 0.32, -0.18]
+  ];
+  steppingPath.forEach(([sx, sz, rx, rz, yaw], idx) => {
+    const stone = new THREE.Mesh(
+      new THREE.CylinderGeometry(1, 1.08, 0.055, 6),
+      idx % 2 === 0 ? stoneMatA : stoneMatB
+    );
+    stone.scale.set(rx, 1, rz);
+    stone.position.set(sx, -1.18, sz);
+    stone.rotation.y = yaw;
+    stone.receiveShadow = true;
+    group.add(stone);
+  });
+
+  const lanternMetalMat = lowPolyMat(0x3a3632, { roughness: 0.65, metalness: 0.45 });
+  const gardenLanterns = [];
+  const lanternCoords = [
+    [1.42, -4.55],
+    [3.88, -6.05],
+    [4.96, -7.85]
+  ];
+  lanternCoords.forEach(([lx, lz], idx) => {
+    const lg = new THREE.Group();
+    lg.position.set(lx, -1.2, lz);
+
+    const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.03, 0.62, 6), lanternMetalMat);
+    stake.position.y = 0.31;
+    const basePlate = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.065, 0.05, 6), lanternMetalMat);
+    basePlate.position.y = 0.62;
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0xffe2a3,
+      emissive: 0xffa842,
+      emissiveIntensity: 0.6,
+      roughness: 0.22,
+      metalness: 0.0
+    });
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.052, 0.16, 6), glassMat);
+    core.position.y = 0.72;
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.125, 0.095, 4), lanternMetalMat);
+    cap.position.y = 0.845;
+    cap.rotation.y = Math.PI / 4;
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), lanternMetalMat);
+    finial.position.y = 0.90;
+
+    // Tiny corner cage bars
+    for (let s = 0; s < 4; s++) {
+      const ang = (s / 4) * Math.PI * 2 + Math.PI / 4;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.18, 0.012), lanternMetalMat);
+      bar.position.set(Math.cos(ang) * 0.068, 0.72, Math.sin(ang) * 0.068);
+      lg.add(bar);
+    }
+
+    const pLight = new THREE.PointLight(0xffb454, 0.4, 3.8, 2.0);
+    pLight.position.set(0, 0.74, 0);
+
+    lg.add(stake, basePlate, core, cap, finial, pLight);
+    group.add(lg);
+    gardenLanterns.push({ glassMat, light: pLight, phase: idx * 2.17 });
+  });
+
+  // Swaying Meadow Grass Blades (InstancedMesh, ~380 tapered blades)
+  const grassBladeCount = 380;
+  const grassGeo = new THREE.BufferGeometry();
+  const bladeVerts = new Float32Array([
+    -0.032, 0.00, 0.00,
+     0.032, 0.00, 0.00,
+    -0.021, 0.22, 0.018,
+     0.021, 0.22, 0.018,
+     0.000, 0.44, 0.068
+  ]);
+  const bladeIndices = [0, 1, 2, 1, 3, 2, 2, 3, 4];
+  grassGeo.setAttribute('position', new THREE.BufferAttribute(bladeVerts, 3));
+  grassGeo.setIndex(bladeIndices);
+  grassGeo.computeVertexNormals();
+
+  const grassUniforms = {
+    uTime: { value: 0 },
+    uWind: { value: 1.0 }
+  };
+  const grassMat = new THREE.MeshStandardMaterial({
+    color: lighting.state.hillNear.clone(),
+    roughness: 0.92,
+    metalness: 0.0,
+    side: THREE.DoubleSide,
+    flatShading: true
+  });
+  grassMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = grassUniforms.uTime;
+    shader.uniforms.uWind = grassUniforms.uWind;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uTime;
+        uniform float uWind;`
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          float grassPhase = instanceMatrix[3].x * 0.72 + instanceMatrix[3].z * 0.54;
+        #else
+          float grassPhase = 0.0;
+        #endif
+        float grassH = clamp(transformed.y / 0.44, 0.0, 1.0);
+        float grassBend = grassH * grassH;
+        float grassGust = sin(uTime * 1.65 + grassPhase) * 0.085
+                        + sin(uTime * 3.1 + grassPhase * 1.7) * 0.026;
+        transformed.x += grassGust * uWind * grassBend;
+        transformed.z += sin(uTime * 1.25 + grassPhase * 0.9) * 0.048 * uWind * grassBend;`
+      );
+  };
+
+  const grassMesh = new THREE.InstancedMesh(grassGeo, grassMat, grassBladeCount);
+  grassMesh.receiveShadow = true;
+  grassMesh.name = 'meadow-grass';
+
+  // Deterministic PRNG for even, pleasing yard distribution
+  let gSeed = 42197;
+  const gRand = () => {
+    gSeed = (gSeed * 1664525 + 1013904223) >>> 0;
+    return gSeed / 4294967296;
+  };
+  const obstacleZones = [
+    [-0.95, -6.2, 0.55], // birdhouse
+    [5.95, -5.6, 0.65],  // birdbath
+    [-2.45, -4.85, 0.6], // tree 1
+    [2.45, -5.25, 0.6],  // tree 2
+    [9.2, -5.2, 0.65]    // tree 3
+  ];
+  const dummy = new THREE.Object3D();
+  const bladeColor = new THREE.Color();
+  const bladePalette = [0xffffff, 0xe4f0cf, 0xcadcb8, 0xf2edca, 0xd4e6be];
+  let placed = 0;
+  let attempts = 0;
+  while (placed < grassBladeCount && attempts < 2000) {
+    attempts++;
+    const gx = -4.5 + gRand() * 16.0;
+    const gz = -3.4 - gRand() * 5.6;
+    if (obstacleZones.some(([ox, oz, r]) => (gx - ox) * (gx - ox) + (gz - oz) * (gz - oz) < r * r)) continue;
+    if (steppingPath.some(([sx, sz, rx]) => (gx - sx) * (gx - sx) + (gz - sz) * (gz - sz) < (rx + 0.14) * (rx + 0.14))) continue;
+
+    dummy.position.set(gx, -1.2, gz);
+    dummy.rotation.set((gRand() - 0.5) * 0.14, gRand() * Math.PI * 2, (gRand() - 0.5) * 0.16);
+    const hScale = 0.58 + gRand() * 0.88;
+    const wScale = 0.82 + gRand() * 0.45;
+    dummy.scale.set(wScale, hScale, wScale);
+    dummy.updateMatrix();
+    grassMesh.setMatrixAt(placed, dummy.matrix);
+
+    bladeColor.setHex(bladePalette[placed % bladePalette.length]);
+    grassMesh.setColorAt(placed, bladeColor);
+    placed++;
+  }
+  grassMesh.count = placed;
+  grassMesh.instanceMatrix.needsUpdate = true;
+  if (grassMesh.instanceColor) grassMesh.instanceColor.needsUpdate = true;
+  group.add(grassMesh);
 
   // Framing Trees (subtle wind sway!)
   const trunkMat = lowPolyMat(0x5c4230);
@@ -232,6 +521,138 @@ export function buildWindowExterior(scene, lighting) {
   rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
   const rainMat = new THREE.LineBasicMaterial({ color: 0xc8e0ff, transparent: true, opacity: 0.0 });
   group.add(new THREE.LineSegments(rainGeo, rainMat));
+
+  // Animated Raindrop Condensation Glass Shader (Bedroom & Living Room north windows)
+  const makeGlassShaderMat = (width, height) => new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uRain: { value: lighting.state.rainOpacity },
+      uAspect: { value: new THREE.Vector2(width / height, 1.0) }
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uRain;
+      uniform vec2 uAspect;
+      varying vec2 vUv;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      // Continuous column-scroll raindrop layer (zero cell-wrap popping)
+      vec3 rainLayer(vec2 uv, float t, float scaleX, float scaleY, float seed) {
+        float colIdx = floor(uv.x * scaleX);
+        float colRand = hash21(vec2(colIdx, seed));
+        float speed = 0.24 + colRand * 0.22;
+
+        vec2 st = vec2(uv.x * scaleX, uv.y * scaleY + t * speed + colRand * 13.7);
+        vec2 id = floor(st);
+        vec2 gv = fract(st) - 0.5;
+
+        float n = hash21(id + seed * 1.3);
+        float activeDrop = step(0.38, n);
+
+        float meander = sin(uv.y * uAspect.y * 8.5 + colRand * 24.0) * 0.14;
+        float dropX = (colRand - 0.5) * 0.36 + meander;
+        float headY = -0.15;
+
+        // Teardrop head
+        vec2 d = vec2((gv.x - dropX) * 1.35, (gv.y - headY) * 2.25);
+        float dist = length(d);
+        float head = smoothstep(0.16, 0.04, dist) * activeDrop;
+        float rim = smoothstep(0.15, 0.09, dist) * smoothstep(0.02, 0.12, -(gv.y - headY)) * activeDrop;
+
+        // Soft vertical wet trail extending above the droplet
+        float above = smoothstep(headY - 0.015, headY + 0.025, gv.y);
+        float fadeUp = 1.0 - smoothstep(headY, headY + 0.62, gv.y);
+        float trailWidth = smoothstep(0.06, 0.012, abs(gv.x - dropX));
+        float trail = trailWidth * above * fadeUp * activeDrop;
+
+        // Fine clinging beads along the wet track
+        float beadY = fract((gv.y + id.y) * 5.0 + n * 3.1) - 0.5;
+        float bead = smoothstep(0.065, 0.015, length(vec2((gv.x - dropX) * 1.6, beadY)))
+                   * above * fadeUp * activeDrop * 0.65;
+
+        return vec3(max(head, bead * 0.65), trail, rim);
+      }
+
+      void main() {
+        float rainStrength = smoothstep(0.0, 0.07, uRain);
+        if (rainStrength <= 0.001) discard;
+
+        vec2 uv = vUv;
+        vec2 pUv = uv * uAspect;
+
+        vec3 l1 = rainLayer(uv, uTime * 1.05, 9.0, 2.0, 11.7);
+        vec3 l2 = rainLayer(uv, uTime * 0.72, 16.0, 3.3, 37.3);
+        vec3 l3 = rainLayer(uv, uTime * 0.45, 25.0, 5.2, 71.9);
+
+        float drops = clamp(l1.x * 0.95 + l2.x * 0.62 + l3.x * 0.36, 0.0, 1.0);
+        float trails = clamp(l1.y * 0.56 + l2.y * 0.36 + l3.y * 0.22, 0.0, 1.0);
+        float rims = clamp(l1.z * 1.0 + l2.z * 0.68 + l3.z * 0.38, 0.0, 1.0);
+
+        // Soft condensation mist clinging near edges & bottom sill
+        vec2 edgeDist = min(uv, 1.0 - uv);
+        float frameMist = smoothstep(0.19, 0.0, min(edgeDist.x * 1.15, edgeDist.y * 0.9));
+        float sillMist = smoothstep(0.32, 0.0, uv.y) * 0.55;
+        float mistNoise = 0.78 + 0.22 * sin(pUv.x * 18.0 + pUv.y * 9.0) * cos(pUv.x * 7.0 - pUv.y * 13.0);
+        float condensation = clamp((frameMist * 0.62 + sillMist) * mistNoise, 0.0, 0.65);
+        condensation *= (1.0 - clamp(trails * 0.75 + drops * 0.9, 0.0, 0.85));
+
+        // Tiny static condensation beads around perimeter
+        vec2 beadGrid = fract(uv * uAspect * 34.0) - 0.5;
+        vec2 beadId = floor(uv * uAspect * 34.0);
+        float bh = hash21(beadId + 5.2);
+        float microBead = smoothstep(0.12, 0.02, length(beadGrid))
+                        * step(0.84, bh)
+                        * (0.45 + 0.55 * frameMist);
+
+        vec3 mistCol = vec3(0.56, 0.68, 0.82);
+        vec3 trailCol = vec3(0.74, 0.86, 1.0);
+        vec3 dropCol = vec3(0.84, 0.92, 1.0);
+        vec3 rimCol = vec3(1.0, 0.97, 0.90);
+
+        vec3 col = mistCol;
+        float alpha = condensation * 0.16;
+
+        col = mix(col, trailCol, trails * 0.78);
+        alpha = max(alpha, trails * 0.22);
+
+        col = mix(col, dropCol, clamp(drops + microBead * 0.55, 0.0, 1.0));
+        alpha = max(alpha, drops * 0.46 + microBead * 0.16);
+
+        col += rimCol * rims * 0.52;
+        alpha = clamp(alpha + rims * 0.22, 0.0, 0.62);
+
+        float fade = clamp(rainStrength * (0.42 + 0.92 * uRain), 0.0, 1.0);
+        gl_FragColor = vec4(col, alpha * fade);
+      }
+    `
+  });
+
+  const rainGlassPanes = [
+    { x: 0.0, y: 1.625, z: -2.56, w: 2.74, h: 1.52 },
+    { x: 6.0, y: 1.60, z: -2.56, w: 2.94, h: 1.66 }
+  ].map(({ x, y, z, w, h }) => {
+    const mat = makeGlassShaderMat(w, h);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    mesh.position.set(x, y, z);
+    mesh.renderOrder = 1;
+    group.add(mesh);
+    return { mesh, mat };
+  });
 
   // Perches & Birds
   const perches = [
@@ -299,6 +720,48 @@ export function buildWindowExterior(scene, lighting) {
     hillFarMat.color.copy(lighting.state.hillFar);
     lawn.material.color.copy(lighting.state.hillNear);
     leafMat.color.copy(lighting.state.leafTint);
+
+    // Meadow grass breeze & natural lighting tint
+    grassMat.color.copy(lighting.state.hillNear);
+    grassUniforms.uTime.value = elapsed;
+    grassUniforms.uWind.value = 1.0 + lighting.state.rainOpacity * 0.78;
+
+    // Dusk/night warmth factor driving cottage hearth glow & garden lanterns
+    const duskFactor = THREE.MathUtils.clamp(
+      ((lighting.state.pendantEmissive - 0.35) / 0.75) * 0.62 + lighting.state.starOpacity * 0.45,
+      0,
+      1
+    );
+
+    // Distant cottage warm amber windows & gentle drifting chimney smoke
+    const hearthFlicker = 0.94 + 0.06 * Math.sin(elapsed * 2.7) * Math.cos(elapsed * 1.4);
+    cottageWinMat.emissiveIntensity = THREE.MathUtils.lerp(0.18, 2.25, duskFactor) * hearthFlicker;
+    cottageGlowMat.opacity = THREE.MathUtils.lerp(0.0, 0.24, duskFactor) * hearthFlicker;
+    const smokeBaseOpacity = THREE.MathUtils.lerp(0.24, 0.42, duskFactor);
+    smokePuffs.forEach((p) => {
+      const cycle = (p.phase + elapsed * 0.14) % 1;
+      const swayX = Math.sin(elapsed * 0.75 + p.driftSeed) * 0.22 * cycle;
+      const swayZ = Math.cos(elapsed * 0.55 + p.driftSeed) * 0.14 * cycle;
+      p.mesh.position.set(1.55 - cycle * 1.15 + swayX, 5.25 + cycle * 3.1, -0.55 + swayZ);
+      p.mesh.scale.setScalar(0.65 + cycle * 1.55);
+      p.mesh.rotation.y = elapsed * 0.3 + p.driftSeed;
+      p.mat.opacity = smokeBaseOpacity * Math.sin(cycle * Math.PI);
+    });
+
+    // Garden path stake lanterns warm dusk/night glow
+    gardenLanterns.forEach((l) => {
+      const shimmer = 0.93 + 0.07 * Math.sin(elapsed * 2.9 + l.phase);
+      l.glassMat.emissiveIntensity = THREE.MathUtils.lerp(0.16, 2.35, duskFactor) * shimmer;
+      l.light.intensity = THREE.MathUtils.lerp(0.0, 1.25, duskFactor) * shimmer;
+    });
+
+    // Animated raindrop condensation glass shader
+    const rainOpacity = lighting.state.rainOpacity;
+    rainGlassPanes.forEach(({ mesh, mat }) => {
+      mat.uniforms.uTime.value = elapsed;
+      mat.uniforms.uRain.value = rainOpacity;
+      mesh.visible = rainOpacity > 0.004;
+    });
 
     // Gentle tree breeze sway
     trees.forEach((c, i) => {
