@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>chill-room-sim — Cozy First-Person Bedroom</title>
+    <link rel="stylesheet" href="./src/os/styles.css" />
+  </head>
+  <body>
+    <canvas id="game-canvas" aria-label="3D Bedroom Simulator"></canvas>
+
+    <!-- Subtle top-left status & controls -->
+    <div id="hud-top-left" class="hud-panel hidden">
+      <div class="hud-row">
+        <span class="hud-chip" id="hud-room">Bedroom</span>
+        <span class="hud-chip" id="hud-mode">EXPLORE</span>
+        <span class="hud-chip hud-clean" id="hud-clean">Clean: 0%</span>
+        <span class="hud-chip hud-photos" id="hud-photos">Photos: 0</span>
+      </div>
+      <div class="hud-clean-bar" aria-label="Room cleanliness progress">
+        <div class="hud-clean-fill" id="hud-clean-fill"></div>
+      </div>
+      <div class="hud-objective" id="hud-objective">Find Maya's letter in the Hallway</div>
+    </div>
+
+    <!-- Top-right quick actions (clickable when unlocked or via hotkeys) -->
+    <div id="hud-top-right" class="hud-panel hidden">
+      <div class="mood-pills" role="group" aria-label="Time of day">
+        <button class="pill-btn" data-mood="morning" title="Morning (1)">Morning</button>
+        <button class="pill-btn active" data-mood="golden" title="Golden Hour (2)">Golden</button>
+        <button class="pill-btn" data-mood="rainy" title="Rainy Night (3)">Night</button>
+      </div>
+      <div class="hud-actions">
+        <button class="icon-btn" id="btn-journal" title="Story Journal &amp; Map (J)">📖 Journal</button>
+        <button class="icon-btn" id="btn-mute" title="Toggle Mute (M)">🔊</button>
+        <button class="icon-btn" id="btn-reset" title="Reset Room">↺ Reset</button>
+      </div>
+    </div>
+
+    <!-- Center crosshair & contextual [E] prompt -->
+    <div id="crosshair" class="hidden" aria-hidden="true">
+      <span class="crosshair-dot"></span>
+    </div>
+
+    <div id="interact-prompt" class="hidden" role="status">
+      <span class="key-badge" id="prompt-key">E</span>
+      <span id="prompt-text">Interact</span>
+    </div>
+
+    <!-- Active carry indicator -->
+    <div id="carry-badge" class="hidden" role="status">
+      <span id="carry-label">Carrying item</span>
+      <span class="carry-hint">[E] Place · [G] Drop</span>
+    </div>
+
+    <!-- Subtle bottom-left key hints -->
+    <div id="hud-hints" class="hidden">
+      <span><kbd>WASD</kbd> Move</span>
+      <span><kbd>E</kbd> Interact</span>
+      <span><kbd>J</kbd> Journal</span>
+      <span><kbd>F</kbd> Next Story</span>
+      <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Mood</span>
+      <span><kbd>M</kbd> Mute</span>
+    </div>
+
+    <!-- Compact live house mini-map radar (bottom-right) -->
+    <div id="minimap-wrap" class="hidden" title="Click or press [J] to open Story Journal">
+      <canvas id="minimap-canvas" width="132" height="122"></canvas>
+      <div class="mm-label"><span>● You</span> <span style="color:#f2a65a">● Miso</span> <span>[J]</span></div>
+    </div>
+
+    <!-- Story & Narration Text Box -->
+    <div id="story-box" class="hidden" role="dialog" aria-label="Story Narration">
+      <div class="story-header">
+        <div class="story-speaker-wrap">
+          <span class="story-icon" id="story-icon">✦</span>
+          <span class="story-speaker" id="story-speaker">Narrator</span>
+          <span class="story-queue hidden" id="story-queue-count">+1</span>
+        </div>
+        <div class="story-controls">
+          <button class="story-mini-btn" id="story-voice-btn" title="Toggle voice narration">🗣 Voice Off</button>
+          <button class="story-mini-btn" id="story-skip-btn" title="Close narration box">Skip</button>
+          <button class="story-mini-btn story-next-btn" id="story-next-btn" title="Advance story (F / Enter)">Next ▸</button>
+        </div>
+      </div>
+      <p class="story-text" id="story-text"></p>
+    </div>
+
+    <!-- Toast notification -->
+    <div id="toast" class="hidden" role="status" aria-live="polite"></div>
+
+    <!-- Bird Photography Viewfinder Overlay -->
+    <div id="photo-overlay" class="hidden" aria-label="Telephoto Camera Viewfinder">
+      <div class="vf-vignette"></div>
+      <div class="vf-frame">
+        <div class="vf-grid"></div>
+        <div class="vf-corner tl"></div>
+        <div class="vf-corner tr"></div>
+        <div class="vf-corner bl"></div>
+        <div class="vf-corner br"></div>
+        <div class="vf-reticle" id="vf-reticle">
+          <div class="vf-species-tag" id="vf-species-tag">SCANNING</div>
+        </div>
+        <div class="vf-top-bar">
+          <span class="vf-chip">REC ● TELEPHOTO</span>
+          <span class="vf-chip" id="vf-zoom">1.0×</span>
+          <span class="vf-chip" id="vf-count">0 saved</span>
+        </div>
+        <div class="vf-bottom-bar">
+          <span class="vf-chip">Scroll / +/- Zoom</span>
+          <span class="vf-chip vf-shutter-hint">[Click] / [Space] Capture</span>
+          <span class="vf-chip">[Esc] Exit</span>
+        </div>
+      </div>
+    </div>
+    <div id="shutter-flash" aria-hidden="true"></div>
+    <div id="nap-fade" aria-hidden="true"></div>
+
+    <!-- Laptop Fake OS Overlay -->
+    <div id="laptop-os" class="hidden" role="application" aria-label="ChillOS Desktop">
+      <div class="os-wallpaper" id="os-wallpaper"></div>
+      <div class="os-desktop-icons" id="os-desktop-icons"></div>
+      <div class="os-window-layer" id="os-window-layer"></div>
+      <div class="os-taskbar">
+        <div class="os-taskbar-left">
+          <button class="os-start-btn" id="os-start-btn">✿ ChillOS</button>
+          <button class="os-exit-btn" id="os-exit-btn" title="Stand up from desk (Esc)">↩ Leave Desk</button>
+        </div>
+        <div class="os-taskbar-tabs" id="os-taskbar-tabs"></div>
+        <div class="os-taskbar-right">
+          <span class="os-mood-dot" id="os-mood-label">Golden Hour</span>
+          <button class="os-tray-btn" id="os-mute-btn" title="Toggle Mute">🔊</button>
+          <span class="os-clock" id="os-clock">17:48</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Welcome / Pause Overlay -->
+    <div id="start-overlay">
+      <div class="start-card">
+        <div class="start-eyebrow">THE SEVEN NOTES OF ELMWOOD HOUSE</div>
+        <h1 class="start-title">chill-room-sim</h1>
+        <p class="start-sub">
+          You’ve inherited Eli Rowan’s quiet house and his loyal ginger cat, Miso.
+          Uncover 10 story milestones across 5 rooms, customize your look &amp; home in 3D,
+          snap rare birds, and play Nora’s final tape on Rainy Night.
+        </p>
+        <div class="start-legend">
+          <span><strong>WASD</strong> Explore House</span>
+          <span><strong>Mouse</strong> Look Around</span>
+          <span><strong>E</strong> Pet / Closet / Laptop / Clues</span>
+          <span><strong>F / Enter</strong> Advance Story</span>
+          <span><strong>G</strong> Drop item</span>
+          <span><strong>1 / 2 / 3</strong> Morning / Golden / Rainy Night</span>
+        </div>
+        <button class="start-btn" id="btn-start">Enter Elmwood House</button>
+        <div class="start-foot">Polyfork Open Plan GLBs · Procedural Web Audio · Zero runtime downloads</div>
+      </div>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
