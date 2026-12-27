@@ -63,8 +63,16 @@ export function buildProps(scene, lighting, colliders = []) {
     setOpen(open) { closetOpen = !!open; }
   };
 
-  // --- Subtle drifting sunlit dust motes in Bedroom for living atmosphere ---
-  const moteCount = 46;
+  // --- Subtle drifting sunlit dust motes with SOFT circular bokeh sprite (no square pixels!) ---
+  const moteTex = createCanvasTexture(64, 64, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    g.addColorStop(0, 'rgba(255, 245, 220, 0.95)');
+    g.addColorStop(0.35, 'rgba(255, 238, 198, 0.45)');
+    g.addColorStop(1, 'rgba(255, 238, 198, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+  const moteCount = 42;
   const motePos = new Float32Array(moteCount * 3);
   const moteBase = [];
   for (let i = 0; i < moteCount; i++) {
@@ -76,10 +84,18 @@ export function buildProps(scene, lighting, colliders = []) {
   }
   const moteGeo = new THREE.BufferGeometry();
   moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
-  const moteMat = new THREE.PointsMaterial({ color: 0xfff3d4, size: 0.025, transparent: true, opacity: 0.55 });
+  const moteMat = new THREE.PointsMaterial({
+    map: moteTex,
+    color: 0xfff3d4,
+    size: 0.065,
+    transparent: true,
+    opacity: 0.48,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
   group.add(new THREE.Points(moteGeo, moteMat));
 
-  // --- Desk Lamp (Polyfork GLB + warm toggleable light bulb) ---
+  // --- Desk Lamp (Polyfork GLB + warm toggleable light bulb hidden until GLB loads!) ---
   const lamp = new THREE.Group();
   lamp.position.set(2.58, 0.75, -0.84);
   lamp.userData = { interactType: 'lamp', label: 'Toggle Desk Lamp' };
@@ -90,8 +106,11 @@ export function buildProps(scene, lighting, colliders = []) {
     new THREE.MeshStandardMaterial({ color: 0xfff3d1, emissive: 0xffc668, emissiveIntensity: 1.8, roughness: 0.2 })
   );
   lBulb.position.set(0, 0.30, 0);
+  lBulb.visible = false;
   lamp.add(lHit, lBulb);
-  placeModel(lamp, 'table-lamp-e25998', { x: 0, y: 0, z: 0, rotY: 0 });
+  placeModel(lamp, 'table-lamp-e25998', { x: 0, y: 0, z: 0, rotY: 0 }).then(() => {
+    lBulb.visible = true;
+  });
   group.add(lamp);
   interactables.push(lamp);
   lighting.attachLampBulb(lBulb);

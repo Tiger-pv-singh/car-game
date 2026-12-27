@@ -121,7 +121,7 @@ export function createSceneContext(canvas) {
     composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
 
-    bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.19, 0.42, 0.94);
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2))), 0.19, 0.42, 0.94);
     composer.addPass(bloomPass);
 
     gradePass = new ShaderPass(CinemaGradeShader);
@@ -141,7 +141,7 @@ export function createSceneContext(canvas) {
     renderer.setSize(w, h, false);
     if (composer) {
       composer.setSize(w, h);
-      if (bloomPass) bloomPass.resolution.set(w, h);
+      if (bloomPass) bloomPass.resolution.set(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2)));
     }
   };
   window.addEventListener('resize', onResize);

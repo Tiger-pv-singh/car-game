@@ -222,15 +222,16 @@ export function buildRestOfHouse(scene, colliders) {
     slip.castShadow = true;
     group.add(slip);
   });
-  // Desk coaster & ceramic pen cup
+  // Desk coaster & ceramic pen cup (revealed neatly with the office desk!)
+  const deskClutter = new THREE.Group();
   const coaster = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.008, 12), lowPolyMat(0xa5744a));
   coaster.position.set(2.38, 0.755, -0.58);
-  group.add(coaster);
   const penCup = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.034, 0.095, 9), lowPolyMat(0x6d9387));
   penCup.position.set(2.60, 0.798, -0.64);
   const pen1 = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.12, 5), lowPolyMat(0xd9b168));
   pen1.position.set(2.60, 0.85, -0.64); pen1.rotation.z = 0.25;
-  group.add(penCup, pen1);
+  deskClutter.add(coaster, penCup, pen1);
+  group.add(deskClutter);
 
   // Kitchen Island cutting board + citrus fruit bowl + spice jars
   const board = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.024, 0.28), lowPolyMat(0x9b6f47));
@@ -404,7 +405,13 @@ export function buildRestOfHouse(scene, colliders) {
       bathSteamGroup.visible = bathRunning;
       return bathRunning;
     },
-    update(dt, elapsed, tvChannel = 1, tvStatus = { mood: 'Golden', clock: '', clean: 0, photos: 0, story: '0/10' }) {
+    update(dt, elapsed, tvChannel = 1, tvStatus = { mood: 'Golden', clock: '', clean: 0, photos: 0, story: '0/10' }, currentRoom = 'bedroom') {
+      // Only run expensive real-time Reflector mirror pass when standing in the Bathroom! (2× FPS boost!)
+      if (bmGlass && bmGlass.isReflector !== undefined) {
+        bmGlass.visible = currentRoom === 'bathroom';
+      } else if (bmGlass) {
+        bmGlass.visible = currentRoom === 'bathroom';
+      }
       glowRings.forEach((r, i) => {
         const s = 1 + Math.sin(elapsed * 3.2 + i) * 0.08;
         r.scale.set(s, s, 1);

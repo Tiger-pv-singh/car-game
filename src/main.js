@@ -478,19 +478,33 @@ function handleInteract() {
   }
 }
 
-// --- Bind UI & Keyboard Events ---
-btnStart.addEventListener('click', () => {
+// --- Bind UI & Keyboard Events (bulletproof: overlay ALWAYS dismisses immediately!) ---
+function enterGame() {
+  if (started) return;
   started = true;
-  audio.unlock();
-  startOverlay.classList.add('hidden');
-  updateCleanHUD();
-  updatePhotoHUD();
-  if (hudObjective) hudObjective.textContent = story.getObjectiveText();
+  if (startOverlay) {
+    startOverlay.classList.add('hidden');
+    startOverlay.style.display = 'none';
+  }
+  try { audio.unlock(); } catch {}
+  try { updateCleanHUD(); } catch {}
+  try { updatePhotoHUD(); } catch {}
+  try {
+    if (hudObjective) hudObjective.textContent = story.getObjectiveText();
+  } catch {}
   setMode(MODE.EXPLORE);
   showRoomCard('Bedroom');
-  story.startPrologue();
-  player.requestPointerLock();
-});
+  try { story.startPrologue(); } catch {}
+  try { player.requestPointerLock(); } catch {}
+}
+
+if (btnStart) {
+  btnStart.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    enterGame();
+  });
+}
 
 canvas.addEventListener('click', () => {
   if (!started) return;
@@ -662,7 +676,12 @@ function tick(now) {
     clean: props.getCleanStats().percent,
     photos: loadPhotos().length,
     story: `${st.done}/${st.total}`
-  });
+  }, currentRoomId);
+
+  // Hide bottom-left key hints cleanly while parchment story box is open (zero overlap!)
+  if (hudHints && started && (currentMode === MODE.EXPLORE || currentMode === MODE.CARRY)) {
+    hudHints.classList.toggle('hidden', storyBox.visible);
+  }
 
   if (started) {
     if (currentMode === MODE.EXPLORE || currentMode === MODE.CARRY) {

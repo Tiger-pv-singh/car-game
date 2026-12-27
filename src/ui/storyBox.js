@@ -58,7 +58,7 @@ export class StoryBox {
   toggleVoice() {
     this.voiceEnabled = !this.voiceEnabled;
     if (this.voiceBtn) {
-      this.voiceBtn.textContent = this.voiceEnabled ? '🗣 Voice On' : '🗣 Voice Off';
+      this.voiceBtn.textContent = this.voiceEnabled ? 'Voice On' : 'Voice Off';
       this.voiceBtn.classList.toggle('active', this.voiceEnabled);
     }
     if (!this.voiceEnabled) {
