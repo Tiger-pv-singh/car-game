@@ -3,15 +3,17 @@ import { createSceneContext } from './core/scene.js';
 import { PlayerController } from './core/player.js';
 import { InteractSystem } from './core/interact.js';
 import { AudioEngine } from './core/audio.js';
-import { loadPhotos } from './core/storage.js';
+import { loadPhotos, loadCatConfig, clearCatConfig } from './core/storage.js';
 import { buildRoom } from './world/room.js';
 import { LightingManager, MOOD_PRESETS } from './world/lighting.js';
 import { buildProps } from './world/props.js';
 import { buildRestOfHouse } from './world/house.js';
+import { buildBackyard } from './world/backyard.js';
 import { buildWindowExterior } from './world/window.js';
 import { StoryEngine, ROOM_LABELS } from './core/story.js';
 import { StoryBox } from './ui/storyBox.js';
 import { JournalAndMap } from './ui/journal.js';
+import { CatCreator } from './ui/catCreator.js';
 import { CameraMode } from './modes/cameraMode.js';
 import { LaptopMode } from './modes/laptopMode.js';
 import { ClosetMode } from './modes/closetMode.js';
@@ -32,7 +34,8 @@ const MODE = {
   PHOTO: 'PHOTO',
   LAPTOP: 'LAPTOP',
   CLOSET: 'CLOSET',
-  SOFA: 'SOFA'
+  SOFA: 'SOFA',
+  CAT_CREATOR: 'CAT_CREATOR'
 };
 
 // --- Bootstrap Core Systems ---
@@ -44,13 +47,14 @@ const lighting = new LightingManager(scene, renderer, room);
 const windowExt = buildWindowExterior(scene, lighting);
 const props = buildProps(scene, lighting, room.colliders);
 const house = buildRestOfHouse(scene, room.colliders);
+const backyard = buildBackyard(scene, room.colliders, lighting);
 const player = new PlayerController(camera, canvas, room.colliders);
 const interact = new InteractSystem(camera);
 const storyBox = new StoryBox(audio);
 const story = new StoryEngine(storyBox);
 const pettingHand = new PettingHand(scene, camera);
 
-interact.setTargets([...props.interactables, ...house.interactables, room.windowHitMesh]);
+interact.setTargets([...props.interactables, ...house.interactables, ...backyard.interactables, room.windowHitMesh]);
 
 // --- UI Refs ---
 const startOverlay = document.getElementById('start-overlay');
@@ -159,13 +163,14 @@ function setMode(next) {
   const showCross = started && (next === MODE.EXPLORE || next === MODE.CARRY);
   crosshair.classList.toggle('hidden', !showCross);
   carryBadge.classList.toggle('hidden', next !== MODE.CARRY);
-  hudTopLeft.classList.toggle('hidden', !started || next === MODE.PHOTO || next === MODE.LAPTOP || next === MODE.CLOSET || next === MODE.SOFA);
-  hudTopRight.classList.toggle('hidden', !started || next === MODE.PHOTO || next === MODE.LAPTOP || next === MODE.CLOSET || next === MODE.SOFA);
-  hudHints.classList.toggle('hidden', !started || next === MODE.PHOTO || next === MODE.LAPTOP || next === MODE.CLOSET || next === MODE.SOFA);
+  const hideHud = !started || next === MODE.PHOTO || next === MODE.LAPTOP || next === MODE.CLOSET || next === MODE.SOFA || next === MODE.CAT_CREATOR;
+  hudTopLeft.classList.toggle('hidden', hideHud);
+  hudTopRight.classList.toggle('hidden', hideHud);
+  hudHints.classList.toggle('hidden', hideHud);
   if (minimapWrap) {
-    minimapWrap.classList.toggle('hidden', !started || next === MODE.PHOTO || next === MODE.LAPTOP || next === MODE.CLOSET || next === MODE.SOFA);
+    minimapWrap.classList.toggle('hidden', hideHud);
   }
-  if (next === MODE.PHOTO || next === MODE.LAPTOP || next === MODE.CLOSET || next === MODE.SOFA) {
+  if (hideHud) {
     interactPrompt.classList.add('hidden');
   }
 }
@@ -231,7 +236,6 @@ const closetMode = new ClosetMode({
   lighting,
   onConfigChange: (cfg) => {
     pettingHand.applyAppearance(cfg);
-    props.setCatCollarColor(cfg.catCollar);
   },
   onExit: () => {
     closetMode.exit();
@@ -239,7 +243,28 @@ const closetMode = new ClosetMode({
   }
 });
 pettingHand.applyAppearance(closetMode.config);
-props.setCatCollarColor(closetMode.config.catCollar);
+
+// Load saved one-time cat configuration (locked after first confirmation!)
+let catConfig = loadCatConfig();
+props.applyCatConfig(catConfig);
+
+const catCreator = new CatCreator({
+  camera,
+  catObject: props.cat,
+  onPreview: (previewCfg) => {
+    props.applyCatConfig(previewCfg);
+  },
+  onConfirm: (lockedCfg) => {
+    catConfig = lockedCfg;
+    props.applyCatConfig(catConfig);
+    audio.playPurr();
+    showToast(`${catConfig.name} is now your companion for this run! ♥`);
+    setMode(MODE.EXPLORE);
+    showRoomCard('Bedroom');
+    try { story.startPrologue(); } catch {}
+    try { player.requestPointerLock(); } catch {}
+  }
+});
 
 const sofaMode = new SofaMode({
   camera,
@@ -313,6 +338,8 @@ function switchMood(moodId) {
 }
 
 function resetRoom() {
+  const ok = window.confirm('Reset your entire run? This clears progress and lets you adopt & customize a new cat.');
+  if (!ok) return;
   audio.unlock();
   audio.playSwitch();
   if (currentMode === MODE.PHOTO) cameraMode.exit();
@@ -324,15 +351,18 @@ function resetRoom() {
   kettleBoiled = false;
   currentRoomId = 'bedroom';
   if (hudRoom) hudRoom.textContent = ROOM_LABELS.bedroom;
+  clearCatConfig();
+  catConfig = loadCatConfig();
   props.resetItems();
+  props.applyCatConfig(catConfig);
   house.reset();
   storyBox.clear();
   story.reset();
   player.reset();
-  setMode(MODE.EXPLORE);
   updateCleanHUD();
-  story.startPrologue();
-  showToast('House reset — starting Sunday at Cedar Lane fresh!');
+  // Re-open the one-time Cat Creator fresh on full run reset!
+  setMode(MODE.CAT_CREATOR);
+  catCreator.show(catConfig);
 }
 
 function dropCarriedItem() {
@@ -409,7 +439,7 @@ function handleInteract() {
     pettingHand.startPet(props.cat);
     audio.playPurr();
     story.onPetCat();
-    showToast('Miso purrs happily! ♥');
+    showToast(`${catConfig.name || 'Miso'} purrs happily! ♥`);
   } else if (type === 'closet') {
     story.onOpenCloset();
     setMode(MODE.CLOSET);
@@ -465,6 +495,10 @@ function handleInteract() {
       if (napFadeEl) napFadeEl.classList.remove('active');
       napping = false;
     }, 850);
+  } else if (type === 'firepit') {
+    const lit = backyard.toggleFire();
+    audio.playSwitch();
+    showToast(lit ? 'Lit the backyard firepit! Warm & crackling.' : 'Extinguished the firepit.');
   } else if (type === 'sofa') {
     setMode(MODE.SOFA);
     sofaMode.enter();
@@ -493,9 +527,17 @@ function enterGame() {
     if (hudObjective) hudObjective.textContent = story.getObjectiveText();
   } catch {}
   setMode(MODE.EXPLORE);
-  showRoomCard('Bedroom');
-  try { story.startPrologue(); } catch {}
-  try { player.requestPointerLock(); } catch {}
+  if (!catConfig.locked) {
+    // One-time start-of-run cat customization (locked after confirming until full run reset!)
+    props.cat.position.set(0.08, 0.018, 0.18);
+    props.cat.rotation.set(0, 0.35, 0);
+    setMode(MODE.CAT_CREATOR);
+    catCreator.show(catConfig);
+  } else {
+    showRoomCard('Bedroom');
+    try { story.startPrologue(); } catch {}
+    try { player.requestPointerLock(); } catch {}
+  }
 }
 
 if (btnStart) {
@@ -574,7 +616,7 @@ window.addEventListener('keydown', (e) => {
     }
     return;
   }
-  if (currentMode === MODE.PHOTO || currentMode === MODE.CLOSET || currentMode === MODE.SOFA) {
+  if (currentMode === MODE.PHOTO || currentMode === MODE.CLOSET || currentMode === MODE.SOFA || currentMode === MODE.CAT_CREATOR) {
     return; // handled inside active mode
   }
 
@@ -662,11 +704,12 @@ function tick(now) {
   prevTime = now;
   elapsed += dt;
 
-  // Always animate cozy atmosphere, curtains, birds, kettle steam, bin lids, dust motes, hand & cat rig
+  // Always animate cozy atmosphere, curtains, birds, backyard firepit, kettle steam, bin lids, dust motes, hand & cat rig
   lighting.update(dt);
   if (room.updateCurtains) room.updateCurtains(elapsed);
   windowExt.update(dt, elapsed);
-  props.catAI.update(dt, elapsed);
+  backyard.update(dt, elapsed);
+  if (currentMode !== MODE.CAT_CREATOR) props.catAI.update(dt, elapsed);
   props.updateEffects(dt, elapsed);
   pettingHand.update(dt);
   const st = story.getProgress();
@@ -707,17 +750,18 @@ function tick(now) {
         story.onEnterRoom(roomId);
       }
 
-      // Spatial proximity audio mixing (rain louder near windows, radio warmest in bedroom, kettle in kitchen!)
+      // Spatial proximity audio mixing (rain louder near windows / outdoors, radio warmest in bedroom, kettle in kitchen!)
       if (audio.setSpatialLevels) {
         const px = player.position.x;
         const pz = player.position.z;
         const distWin = Math.min(Math.hypot(px - 0, pz + 2.5), Math.hypot(px - 6, pz + 2.5));
         const distRadio = Math.hypot(px + 2.6, pz + 0.25);
         const distKettle = Math.hypot(px - 4.55, pz - 8.28);
+        const outdoors = roomId === 'backyard';
         audio.setSpatialLevels({
-          rainProx: THREE.MathUtils.clamp(1.25 - distWin * 0.11, 0.36, 1.25),
-          radioProx: THREE.MathUtils.clamp(1.0 - distRadio * 0.085, 0.28, 1.0),
-          radioMuffle: roomId === 'bedroom' ? 1.0 : roomId === 'hallway' ? 0.68 : 0.42,
+          rainProx: outdoors ? 1.25 : THREE.MathUtils.clamp(1.25 - distWin * 0.11, 0.36, 1.25),
+          radioProx: outdoors ? 0.14 : THREE.MathUtils.clamp(1.0 - distRadio * 0.085, 0.28, 1.0),
+          radioMuffle: roomId === 'bedroom' ? 1.0 : roomId === 'hallway' ? 0.68 : outdoors ? 0.28 : 0.42,
           kettleProx: kettleBoiled ? THREE.MathUtils.clamp(1.0 - distKettle * 0.22, 0, 1) : 0
         });
       }
@@ -737,6 +781,9 @@ function tick(now) {
       props.highlightReceptacle(null, elapsed);
     } else if (currentMode === MODE.SOFA) {
       sofaMode.update(dt, elapsed);
+      props.highlightReceptacle(null, elapsed);
+    } else if (currentMode === MODE.CAT_CREATOR) {
+      catCreator.update(dt);
       props.highlightReceptacle(null, elapsed);
     }
   } else {

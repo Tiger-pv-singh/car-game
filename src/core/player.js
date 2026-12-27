@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 
-// Full connected house interior bounds
+// Full connected house + backyard bounds
 const HOUSE_MIN_X = -2.68;
 const HOUSE_MAX_X = 8.68;
+const YARD_MIN_X = -3.05;
+const YARD_MAX_X = 11.75;
 const HOUSE_MIN_Z = -2.18;
-const HOUSE_MAX_Z = 8.48;
+const HOUSE_MAX_Z = 17.35;
 const PLAYER_RADIUS = 0.27;
 const EYE_HEIGHT = 1.58;
 const MOVE_SPEED = 3.05;
@@ -254,8 +256,10 @@ export class PlayerController {
   }
 
   tryMove(dx, dz) {
-    // Axis-separated movement gives silky-smooth sliding along walls & furniture
-    const nextX = THREE.MathUtils.clamp(this.position.x + dx, HOUSE_MIN_X, HOUSE_MAX_X);
+    // Allow wider X span once outdoors in the Backyard (z >= 8.9)
+    const minX = this.position.z >= 8.9 ? YARD_MIN_X : HOUSE_MIN_X;
+    const maxX = this.position.z >= 8.9 ? YARD_MAX_X : HOUSE_MAX_X;
+    const nextX = THREE.MathUtils.clamp(this.position.x + dx, minX, maxX);
     if (!this._collides(nextX, this.position.z)) {
       this.position.x = nextX;
     }
@@ -268,6 +272,7 @@ export class PlayerController {
   getCurrentRoom() {
     const x = this.position.x;
     const z = this.position.z;
+    if (z >= 8.85) return 'backyard';
     if (z < 2.5) return x < 3.0 ? 'bedroom' : 'living';
     if (z < 4.7) return 'hallway';
     return x < 1.2 ? 'bathroom' : 'kitchen';

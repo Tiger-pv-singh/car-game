@@ -379,6 +379,8 @@ export function buildProps(scene, lighting, colliders = []) {
   let catActions = {};
   let catActiveClip = null;
   let catModel = null;
+  let currentBreed = null;
+  let catScale = 1.32;
 
   const playCatClip = (name) => {
     if (!catActions[name] || catActiveClip === name) return;
@@ -389,27 +391,59 @@ export function buildProps(scene, lighting, colliders = []) {
     catActiveClip = name;
   };
 
-  // Cute customizable collar band + tiny golden bell for Miso
+  // Cute customizable collar band + tiny bell for cat
   const catCollarMat = lowPolyMat(0xe07a5f, { roughness: 0.45 });
   const catCollar = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.013, 6, 14), catCollarMat);
   catCollar.rotation.x = Math.PI / 2 - 0.35;
   catCollar.position.set(0, 0.27, 0.15);
-  const catBell = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 8), lowPolyMat(0xf4c95d, { metalness: 0.85, roughness: 0.25 }));
+  const catBellMat = lowPolyMat(0xf4c95d, { metalness: 0.85, roughness: 0.25 });
+  const catBell = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 8), catBellMat);
   catBell.position.set(0, 0.21, 0.185);
   cat.add(catCollar, catBell);
-  const setCatCollarColor = (hex) => { catCollarMat.color.set(hex); };
 
-  loadAnimatedModel('cat-option-b-base').then(({ scene: obj, mixer, actions }) => {
-    obj.scale.setScalar(1.32);
-    obj.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(obj);
-    obj.position.y -= box.min.y;
-    cat.add(obj);
-    catModel = obj;
-    catMixer = mixer;
-    catActions = actions;
-    playCatClip('Idle');
-  }).catch(() => {});
+  const setCatCollarColor = (hex) => { catCollarMat.color.set(hex); };
+  let catLoadSeq = 0;
+
+  const applyCatConfig = (cfg) => {
+    if (!cfg) return;
+    cat.userData.label = `Pet ${cfg.name || 'Miso'}`;
+    if (cfg.collar) catCollarMat.color.set(cfg.collar);
+    if (cfg.bell === 'none') {
+      catBell.visible = false;
+    } else if (cfg.bell) {
+      catBell.visible = true;
+      catBellMat.color.set(cfg.bell);
+    }
+    const szMap = { tiny: 1.06, normal: 1.32, chonky: 1.56 };
+    const nextScale = szMap[cfg.size] || 1.32;
+    catScale = nextScale;
+    const sRatio = nextScale / 1.32;
+    catCollar.scale.setScalar(sRatio);
+    catCollar.position.set(0, 0.27 * sRatio, 0.15 * sRatio);
+    catBell.position.set(0, 0.21 * sRatio, 0.185 * sRatio);
+    if (catModel) catModel.scale.setScalar(nextScale);
+
+    const breedId = cfg.breed || 'cat-option-b-base';
+    if (breedId === currentBreed) return;
+    currentBreed = breedId;
+    const mySeq = ++catLoadSeq;
+    loadAnimatedModel(breedId).then(({ scene: obj, mixer, actions }) => {
+      if (mySeq !== catLoadSeq) return;
+      if (catModel) cat.remove(catModel);
+      obj.scale.setScalar(catScale);
+      obj.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(obj);
+      obj.position.y -= box.min.y;
+      cat.add(obj);
+      catModel = obj;
+      catMixer = mixer;
+      catActions = actions;
+      catActiveClip = null;
+      playCatClip('Idle');
+    }).catch(() => {});
+  };
+
+  applyCatConfig({ name: 'Miso', breed: 'cat-option-b-base', collar: '#e07a5f', bell: '#f4c95d', size: 'normal' });
 
   const catWaypoints = [
     new THREE.Vector3(0.08, 0.018, 0.18),   // bedroom rug
@@ -648,6 +682,7 @@ export function buildProps(scene, lighting, colliders = []) {
     wardrobeCtrl,
     setLaptopOpen,
     setCatCollarColor,
+    applyCatConfig,
     updateLaptopMood,
     setRadioVisual,
     highlightReceptacle,

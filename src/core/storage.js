@@ -132,3 +132,40 @@ export function saveCustomization(cfg) {
     // Ignore storage quota issues
   }
 }
+
+const CAT_KEY = 'chill-room-sim:cat-config:v1';
+
+export const DEFAULT_CAT_CONFIG = {
+  locked: false,
+  name: 'Miso',
+  breed: 'cat-option-b-base', // 'cat-option-b-base' | 'li-hua-tabby-cat-ec5a38' | 'siamese-cat-4e8612' | 'ragdoll-cat-e88828' | 'arched-black-cat-407cf6'
+  collar: '#e07a5f',
+  bell: '#f4c95d', // hex or 'none'
+  size: 'normal' // 'tiny' | 'normal' | 'chonky'
+};
+
+export function loadCatConfig() {
+  try {
+    const raw = window.localStorage.getItem(CAT_KEY);
+    if (!raw) return { ...DEFAULT_CAT_CONFIG };
+    return { ...DEFAULT_CAT_CONFIG, ...JSON.parse(raw) };
+  } catch {
+    return { ...DEFAULT_CAT_CONFIG };
+  }
+}
+
+export function saveCatConfig(cfg) {
+  try {
+    window.localStorage.setItem(CAT_KEY, JSON.stringify(cfg));
+  } catch {
+    // Ignore storage quota issues
+  }
+}
+
+export function clearCatConfig() {
+  try {
+    window.localStorage.removeItem(CAT_KEY);
+  } catch {
+    // Ignore
+  }
+}

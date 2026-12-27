@@ -116,12 +116,12 @@ export class JournalAndMap {
   }
 
   _drawHouseMap(ctx, w, h, detailed) {
-    // World X[-3, 9] (12m), Z[-2.5, 8.8] (11.3m)
-    const pad = detailed ? 14 : 8;
-    const scale = Math.min((w - pad * 2) / 12.2, (h - pad * 2) / 11.5);
-    const ox = (w - 12.0 * scale) / 2;
-    const oy = (h - 11.3 * scale) / 2;
-    const tx = (x) => ox + (x + 3.0) * scale;
+    // World X[-3.4, 12.2] (15.6m), Z[-2.5, 17.8] (20.3m) including Backyard!
+    const pad = detailed ? 14 : 7;
+    const scale = Math.min((w - pad * 2) / 15.8, (h - pad * 2) / 20.5);
+    const ox = (w - 15.6 * scale) / 2;
+    const oy = (h - 20.3 * scale) / 2;
+    const tx = (x) => ox + (x + 3.4) * scale;
     const tz = (z) => oy + (z + 2.5) * scale;
 
     ctx.clearRect(0, 0, w, h);
@@ -132,16 +132,18 @@ export class JournalAndMap {
       ctx.fillStyle = fill;
       ctx.fillRect(tx(x1), tz(z1), (x2 - x1) * scale, (z2 - z1) * scale);
       ctx.strokeStyle = 'rgba(245, 232, 210, 0.48)';
-      ctx.lineWidth = detailed ? 2 : 1.2;
+      ctx.lineWidth = detailed ? 2 : 1.1;
       ctx.strokeRect(tx(x1), tz(z1), (x2 - x1) * scale, (z2 - z1) * scale);
       if (detailed) {
-        ctx.fillStyle = 'rgba(248, 240, 224, 0.66)';
+        ctx.fillStyle = 'rgba(248, 240, 224, 0.72)';
         ctx.font = 'bold 10px system-ui';
         ctx.textAlign = 'center';
         ctx.fillText(label, tx((x1 + x2) / 2), tz((z1 + z2) / 2) + 3);
       }
     };
 
+    drawRoom(-3.4, 8.8, 12.2, 17.8, 'rgba(94, 143, 87, 0.30)', 'BACKYARD');
+    drawRoom(5.0, 8.8, 9.2, 12.0, 'rgba(154, 109, 72, 0.42)', 'DECK');
     drawRoom(-3.0, -2.5, 3.0, 2.5, 'rgba(168, 134, 98, 0.28)', 'BEDROOM');
     drawRoom(3.0, -2.5, 9.0, 2.5, 'rgba(140, 184, 155, 0.24)', 'LIVING');
     drawRoom(-3.0, 2.5, 9.0, 4.7, 'rgba(196, 168, 134, 0.22)', 'HALLWAY');
@@ -155,6 +157,13 @@ export class JournalAndMap {
     gap(4.15, 5.85, 2.5);
     gap(-1.35, -0.05, 4.7);
     gap(3.15, 5.55, 4.7);
+    gap(6.1, 7.6, 8.8);
+
+    // Firepit dot
+    ctx.fillStyle = '#ff9b42';
+    ctx.beginPath();
+    ctx.arc(tx(2.4), tz(14.4), detailed ? 4.2 : 2.2, 0, Math.PI * 2);
+    ctx.fill();
 
     // Clue markers (green dots)
     const clues = [

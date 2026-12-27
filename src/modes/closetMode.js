@@ -210,7 +210,10 @@ export class ClosetMode {
       addChoices('Wall Paint', Object.entries(WALL_THEMES).map(([k, v]) => [k, v.label]), 'wallTheme');
       addSwatches('Fairy Lights', FAIRY_COLORS, 'fairyColor');
       addSwatches('Desk Lamp Glow', LAMP_COLORS, 'lampColor');
-      addSwatches("Miso's Collar Color", COLLAR_COLORS, 'catCollar');
+      const lockNote = document.createElement('div');
+      lockNote.className = 'cl-group';
+      lockNote.innerHTML = `<div class="cl-label">Cat Appearance</div><div style="font-size:11.5px;color:rgba(247,239,226,0.68);line-height:1.45;">Locked for this run! To adopt &amp; customize a different cat, use <b>Reset</b> to start a new run.</div>`;
+      body.appendChild(lockNote);
     }
   }
 

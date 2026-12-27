@@ -17,7 +17,8 @@ export const ROOM_LABELS = {
   hallway: 'Hallway & Entry',
   living: 'Living Room',
   kitchen: 'Kitchen & Dining',
-  bathroom: 'Bathroom'
+  bathroom: 'Bathroom',
+  backyard: 'Backyard & Deck'
 };
 
 export class StoryEngine {
@@ -138,6 +139,13 @@ export class StoryEngine {
         {
           speaker: 'narrator',
           text: 'Cool glass, lavender soap, and a warm vanity lamp illuminating the mirror.'
+        }
+      ]);
+    } else if (roomId === 'backyard') {
+      this._sayOnce('room-backyard', [
+        {
+          speaker: 'narrator',
+          text: 'Evening air greets you past the cedar deck. String lights hum softly overhead while the stone firepit crackles beyond the garden path.'
         }
       ]);
     }

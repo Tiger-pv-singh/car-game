@@ -196,7 +196,16 @@ export function buildRoom(scene) {
   addWall(9.0, 9.0 + WT, 7.8, 8.8);
   addWall(9.0, 9.0 + WT, 5.8, 7.8, 0, 1.0);
   addWall(9.0, 9.0 + WT, 5.8, 7.8, 2.35, H, wallMat, false);
-  addWall(-3.0, 9.0, 8.8, 8.8 + WT);
+  // South wall (Z = 8.8) with open Back Patio Doorway to the Backyard (X: 6.1..7.6, Y: 0..2.32)
+  addWall(-3.0, 6.1, 8.8, 8.8 + WT);
+  addWall(6.1, 7.6, 8.8, 8.8 + WT, 2.32, H, wallMat, false);
+  addWall(7.6, 9.16, 8.8, 8.8 + WT);
+  const pTrimL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.36, 0.22), darkWoodMat);
+  pTrimL.position.set(6.1, 1.18, 8.88);
+  const pTrimR = pTrimL.clone(); pTrimR.position.x = 7.6;
+  const pTrimT = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.10, 0.24), darkWoodMat);
+  pTrimT.position.set(6.85, 2.34, 8.88);
+  group.add(pTrimL, pTrimR, pTrimT);
 
   // North wall (Z = -2.5) with TWO real windows: Bedroom & Living Room
   addWall(-3.16, -1.4, -2.5 - WT, -2.5, 0, H, accentWallMat);
